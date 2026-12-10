@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class User extends Model
 {
+    use HasFactory, HasUuids;
     protected $table = 'users';
-    protected $fillable = ['username', 'email', 'password_hash', 'created_at', 'updated_at'];
+    protected $fillable = ['id','username', 'email', 'password_hash', 'created_at', 'updated_at'];
 }
