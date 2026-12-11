@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
-    "vite": "^8.4.0"
+    "esbuild": "npm:esbuild-wasm@^0.25.1",
+    "vite": "^6.3.5"
   }
 }
