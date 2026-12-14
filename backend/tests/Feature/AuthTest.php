@@ -66,4 +66,32 @@ class AuthTest extends TestCase
             ->assertJsonPath('message', 'Email atau password salah')
             ->assertJsonPath('data', null);
     }
+
+    public function test_logout_revokes_current_token(): void
+    {
+        User::factory()->create(['email' => 'sahaduka@example.com']);
+
+        $token = $this->postJson('/api/v1/login', [
+            'email' => 'sahaduka@example.com',
+            'password' => 'password123',
+        ])->json('data.token');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/logout')
+            ->assertOk()
+            ->assertJsonPath('message', 'Logout berhasil');
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/user')
+            ->assertUnauthorized();
+    }
+
+    public function test_logout_requires_token(): void
+    {
+        $this->postJson('/api/v1/logout')->assertUnauthorized();
+    }
 }
