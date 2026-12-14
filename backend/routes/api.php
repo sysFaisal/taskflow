@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\TaskCategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -25,36 +26,34 @@ Route::prefix('v1')->group(function () {
             // TODO: perbarui kata sandi
         });
 
-        Route::get('/tasks', function () {
-            // TODO: tampilkan seluruh daftar task user
-        });
+        Route::prefix('tasks')->group(function () {
+            Route::get('/', function () {
+                // TODO: tampilkan seluruh daftar task user
+            });
 
-        Route::post('/tasks', function () {
-            // TODO: tambahkan data task baru
-        });
+            Route::post('/', function () {
+                // TODO: tambahkan data task baru
+            });
 
-        Route::match(['put', 'patch'], '/tasks/{id}', function () {
-            // TODO: ubah detail atau status task
-        });
+            Route::match(['put', 'patch'], '/{id}', function () {
+                // TODO: ubah detail atau status task
+            });
 
-        Route::delete('/tasks/{id}', function () {
-            // TODO: hapus data task
+            Route::delete('/{id}', function () {
+                // TODO: hapus data task
+            });
         });
 
         Route::get('/search', function () {
             // TODO: cari task dan Lists berdasarkan kata kunci
         });
 
-        Route::post('/category', function () {
-            // TODO: tambahkan kategori baru
-        });
+        Route::prefix('category')->group(function () {
+            Route::get('/', [TaskCategoryController::class, 'index']);
 
-        Route::get('/category', function () {
-            // TODO: tampilkan seluruh kategori terdaftar
-        });
+            Route::post('/', [TaskCategoryController::class, 'store']);
 
-        Route::delete('/category/{id}', function () {
-            // TODO: hapus kategori
+            Route::delete('/{id}', [TaskCategoryController::class, 'destroy']);
         });
     });
 });
