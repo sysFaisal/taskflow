@@ -21,9 +21,7 @@ Route::prefix('v1')->group(function () {
 
         Route::patch('/user/profile', [ProfileController::class, 'update']);
 
-        Route::put('/user/password', function () {
-            // TODO: perbarui kata sandi
-        });
+        Route::put('/user/password', [ProfileController::class, 'password']);
 
         Route::prefix('tasks')->group(function () {
             Route::get('/', function () {
