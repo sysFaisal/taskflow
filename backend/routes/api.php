@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskCategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -18,9 +19,7 @@ Route::prefix('v1')->group(function () {
             return $request->user();
         });
 
-        Route::patch('/user/profile', function () {
-            // TODO: perbarui data profil
-        });
+        Route::patch('/user/profile', [ProfileController::class, 'update']);
 
         Route::put('/user/password', function () {
             // TODO: perbarui kata sandi
