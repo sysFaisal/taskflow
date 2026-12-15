@@ -1,10 +1,11 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { register } from '../api/auth'
+import { pesanError } from '../api/api'
 
 const router = useRouter()
 
-// Variabel reaktif untuk menyimpan ketikan pengguna
 const fullName = ref('')
 const email = ref('')
 const password = ref('')
@@ -12,43 +13,54 @@ const confirmPassword = ref('')
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const errorMessage = ref('')
+const loading = ref(false)
 
-// Fungsi validasi saat tombol "Create Account" ditekan (sesuai Bab II.A Proposal)
-const handleRegister = () => {
+const handleRegister = async () => {
   errorMessage.value = ''
+  const username = fullName.value.trim()
+  const mail = email.value.trim()
 
-  // 1. Cek apakah semua kolom sudah diisi
-  if (
-    !fullName.value.trim() ||
-    !email.value.trim() ||
-    !password.value.trim() ||
-    !confirmPassword.value.trim()
-  ) {
-    errorMessage.value = 'Semua kolom (Nama, Email, Password, Konfirmasi Password) wajib diisi!'
-    return
+  if (!username) {
+    return (errorMessage.value = 'Username wajib diisi.')
+  } 
+
+  if (username.length > 50) {
+    return (errorMessage.value = 'Username maksimal 50 karakter.')
   }
 
-  // 2. Cek format email
-  if (!email.value.includes('@')) {
-    errorMessage.value = 'Format Email Address tidak valid (contoh: test@example.com).'
-    return
+  if (!mail) { 
+    return (errorMessage.value = 'Email wajib diisi.')
   }
 
-  // 3. Cek panjang minimal password
-  if (password.value.length < 8) {
-    errorMessage.value = 'Password minimal harus terdiri dari 8 karakter.'
-    return
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+    return (errorMessage.value = 'Format email tidak valid (contoh: test@example.com).')
+  }
+  if (mail.length > 255) {
+    return (errorMessage.value = 'Email maksimal 255 karakter.')
   }
 
-  // 4. Cek kecocokan Password & Konfirmasi Password
+  if (!password.value) {
+    return (errorMessage.value = 'Password wajib diisi.')
+  }
+  if (password.value.length < 8){ 
+    return (errorMessage.value = 'Password minimal 8 karakter.')
+  }
+
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = 'Konfirmasi Password tidak cocok dengan Password!'
-    return
+    return (errorMessage.value = 'Konfirmasi password tidak cocok.')
   }
 
-  // Simulasi pendaftaran berhasil (nantinya dikirim ke endpoint POST /api/v1/register)
-  alert(`Akun atas nama ${fullName.value} berhasil dibuat! Silakan Sign In.`)
-  router.push('/login')
+  loading.value = true
+  try {
+    const { user, token } = await register(username, mail, password.value)
+    localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(user))
+    router.push('/login')
+  } catch (err) {
+    errorMessage.value = pesanError(err)
+  } finally {
+    loading.value = false
+  }
 }
 
 // Fungsi pindah ke halaman Login saat tab "Sign In" diklik
@@ -202,8 +214,8 @@ const goToLogin = () => {
         </div>
 
         <!-- Tombol Biru Create Account -->
-        <button type="submit" class="btn-primary">
-          Create Account
+        <button type="submit" class="btn-primary" :disabled="loading">
+          {{ loading ? 'Creating…' : 'Create Account' }}
         </button>
       </form>
     </div>

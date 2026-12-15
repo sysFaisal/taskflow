@@ -1,10 +1,39 @@
+<script setup>
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { logout } from '../api/auth'
+
+const router = useRouter()
+
+// Data user disimpan saat login (localStorage), dibaca sekali di sini.
+const user = computed(() => {
+  try {
+    return JSON.parse(localStorage.getItem('user') || 'null')
+  } catch {
+    return null
+  }
+})
+
+const handleLogout = async () => {
+  try {
+    await logout()
+  } catch {
+    // Token mungkin sudah tidak valid; tetap bersihkan sesi lokal.
+  } finally {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    router.push('/login')
+  }
+}
+</script>
+
 <template>
   <div class="dashboard-mockup">
     <!-- 1. RAIL IKON PALING KIRI (GAYA TICKTICK) -->
     <aside class="icon-rail">
       <div class="rail-top">
         <!-- Avatar Profil User -->
-        <div class="rail-avatar" title="Profile">
+        <div class="rail-avatar" :title="user?.username || 'Profile'">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="8" r="4" />
             <path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" />
@@ -56,7 +85,7 @@
         </div>
       </div>
 
-      <!-- Ikon Sync / Pengaturan di Bawah -->
+      <!-- Ikon Sync / Logout di Bawah -->
       <div class="rail-bottom">
         <div class="rail-icon" title="Sync">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -66,6 +95,14 @@
             <polyline points="3 21 3 16 8 16" />
           </svg>
         </div>
+
+        <button type="button" class="rail-icon rail-logout" title="Logout" @click="handleLogout">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
       </div>
     </aside>
 
@@ -286,6 +323,25 @@
 .rail-icon.active {
   background-color: #0066ff;
   color: #ffffff;
+}
+
+.rail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rail-logout {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.rail-logout:hover {
+  background-color: #fef2f2;
+  color: #dc2626;
 }
 
 /* 2. SIDEBAR NAVIGASI */

@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { login } from '../api/auth'
+import { pesanError } from '../api/api'
 
 const router = useRouter()
 
@@ -9,9 +11,10 @@ const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const errorMessage = ref('')
+const loading = ref(false)
 
-// Fungsi validasi saat tombol "Sign In" diklik (sesuai Bab I.B Proposal)
-const handleLogin = () => {
+// Validasi lokal
+const handleLogin = async () => {
   errorMessage.value = ''
 
   if (!email.value.trim() || !password.value.trim()) {
@@ -24,9 +27,17 @@ const handleLogin = () => {
     return
   }
 
-  // Simulasi login berhasil (nantinya dihubungkan ke endpoint POST /api/v1/login)
-  alert(`Sign In berhasil untuk ${email.value}! Mengarahkan ke Dashboard...`)
-  router.push('/')
+  loading.value = true
+  try {
+    const { user, token } = await login(email.value.trim(), password.value)
+    localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(user))
+    router.push('/')
+  } catch (err) {
+    errorMessage.value = pesanError(err)
+  } finally {
+    loading.value = false
+  }
 }
 
 // Fungsi pindah ke halaman Register saat tab "Create Account" diklik
@@ -128,8 +139,8 @@ const goToRegister = () => {
         </div>
 
         <!-- Tombol Biru Sign In -->
-        <button type="submit" class="btn-primary">
-          Sign In
+        <button type="submit" class="btn-primary" :disabled="loading">
+          {{ loading ? 'Signing in…' : 'Sign In' }}
         </button>
       </form>
     </div>
