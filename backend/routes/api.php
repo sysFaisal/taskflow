@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskCategoryController;
+use app\model\Task;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -22,8 +23,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/user/password', [ProfileController::class, 'password']);
 
         Route::prefix('tasks')->group(function () {
-            Route::get('/', function () {
-                // TODO: tampilkan seluruh daftar task user
+            Route::get('/', function (\Illuminate\Http\Request $request) {
+                return \App\Http\Responses\ApiResponse::make(200, 'Daftar task', $request->user()->tasks()->latest()->get());
             });
 
             Route::post('/', function (Request $request) {
@@ -67,16 +68,27 @@ Route::prefix('v1')->group(function () {
                 ]);
             });
 
-            Route::delete('/{id}', function () {
-                // TODO: hapus data task
+            Route::delete('/{id}', function (\Illuminate\Http\Request $request, string $id) {
+                $request->user()->tasks()->findOrFail($id)->delete();
+
+                return \App\Http\Responses\ApiResponse::make(200, 'Task dihapus');
+                });
+
             });
-        });
+        
+            Route::get('/search', function (\Illuminate\Http\Request $request) {
+                $keyword = trim((string) $request->query('q', ''));
 
-        Route::get('/search', function () {
-            // TODO: cari task dan Lists berdasarkan kata kunci
-        });
+                return \App\Http\Responses\ApiResponse::make(200, 'Hasil pencarian', [
+                    'tasks' => $keyword === '' ? [] : $request->user()->tasks()->where(function ($query) use ($keyword) {
+                        $query->where('title', 'like', "%{$keyword}%")
+                            ->orWhere('description', 'like', "%{$keyword}%");
+                    })->get(),
+                    'lists' => $keyword === '' ? [] : $request->user()->categories()->where('name', 'like', "%{$keyword}%")->get(),
+                ]);
+            });
 
-        Route::prefix('category')->group(function () {
+            Route::prefix('category')->group(function () {
             Route::get('/', [TaskCategoryController::class, 'index']);
 
             Route::post('/', [TaskCategoryController::class, 'store']);
