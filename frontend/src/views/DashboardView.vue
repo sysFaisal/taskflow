@@ -308,6 +308,17 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rail-avatar:hover {
+  transform: scale(1.05);
+  box-shadow: 0 3px 10px rgba(31, 36, 45, 0.22);
+}
+
+.rail-avatar:active {
+  transform: scale(0.95);
 }
 
 .rail-icon {
@@ -318,11 +329,26 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.rail-icon:not(.active):not(.rail-logout):hover {
+  background-color: #e4e7ec;
+  color: #101828;
 }
 
 .rail-icon.active {
   background-color: #0066ff;
   color: #ffffff;
+}
+
+.rail-icon.active:hover {
+  background-color: #0052cc;
+}
+
+.rail-icon:active {
+  transform: scale(0.94);
 }
 
 .rail-bottom {
@@ -390,6 +416,25 @@ const handleLogout = async () => {
   font-size: 13px;
   font-weight: 500;
   color: #344054;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.menu-item:not(.active):hover {
+  background-color: #eaecf0;
+  color: #101828;
+}
+
+.menu-item:not(.active):hover .item-svg:not(.list-blue):not(.list-indigo):not(.list-emerald):not(.list-amber) {
+  color: #344054;
+}
+
+.menu-item:not(.active):hover .item-count {
+  color: #667085;
+}
+
+.menu-item:not(.active):active {
+  background-color: #dfe3e8;
 }
 
 .menu-item.active {
@@ -398,12 +443,21 @@ const handleLogout = async () => {
   font-weight: 600;
 }
 
+.menu-item.active:hover {
+  background-color: #dceaff;
+}
+
+.menu-item.active:active {
+  background-color: #cfe1ff;
+}
+
 .item-svg {
   display: flex;
   align-items: center;
   justify-content: center;
   color: #667085;
   flex-shrink: 0;
+  transition: color 0.15s ease;
 }
 
 .item-svg.active-blue {
@@ -434,15 +488,34 @@ const handleLogout = async () => {
   font-size: 12px;
   color: #98a2b3;
   font-weight: 500;
+  transition: color 0.15s ease;
 }
 
 .sidebar-footer {
   height: 44px;
   border-top: 1px solid #eaecf0;
-  padding: 0 16px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.sidebar-footer svg {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, stroke 0.15s ease;
+}
+
+.sidebar-footer svg:hover {
+  background-color: #eaecf0;
+  stroke: #344054;
+}
+
+.sidebar-footer svg:active {
+  background-color: #dfe3e8;
 }
 
 /* 3. AREA KONTEN UTAMA KANAN */
@@ -470,10 +543,27 @@ const handleLogout = async () => {
 }
 
 .header-menu-icon {
+  width: 28px;
+  height: 28px;
+  margin-left: -5px;
+  margin-right: -5px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #667085;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.header-menu-icon:hover {
+  background-color: #f2f4f7;
+  color: #101828;
+}
+
+.header-menu-icon:active {
+  background-color: #e4e7ec;
+  transform: scale(0.94);
 }
 
 .content-header h1 {
@@ -498,6 +588,18 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.header-action-icon:hover {
+  background-color: #f2f4f7;
+  color: #101828;
+}
+
+.header-action-icon:active {
+  background-color: #e4e7ec;
+  transform: scale(0.94);
 }
 
 /* Kotak Tambah Task Statis */
@@ -505,11 +607,27 @@ const handleLogout = async () => {
   width: 100%;
   height: 44px;
   background-color: #f2f4f7;
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 0 14px;
   display: flex;
   align-items: center;
   gap: 10px;
+  cursor: text;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.add-task-placeholder:hover {
+  background-color: #ebeff4;
+  border-color: #d0d5dd;
+}
+
+.add-task-placeholder:hover .placeholder-plus {
+  color: #0066ff;
+}
+
+.add-task-placeholder:hover .placeholder-text {
+  color: #667085;
 }
 
 .placeholder-plus {
@@ -517,11 +635,13 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   color: #98a2b3;
+  transition: color 0.15s ease;
 }
 
 .placeholder-text {
   font-size: 13px;
   color: #98a2b3;
+  transition: color 0.15s ease;
 }
 
 /* Empty State di Tengah */
@@ -594,5 +714,19 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.fab-circle:hover {
+  background-color: #f0f6ff;
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 24px rgba(0, 102, 255, 0.16);
+  transform: translateY(-2px) scale(1.04);
+}
+
+.fab-circle:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.12);
 }
 </style>
