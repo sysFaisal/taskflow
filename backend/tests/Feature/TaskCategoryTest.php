@@ -29,7 +29,7 @@ class TaskCategoryTest extends TestCase
             ->assertJsonPath('code', 201)
             ->assertJsonPath('message', 'Kategori berhasil dibuat')
             ->assertJsonPath('data.name', 'Kerja')
-            ->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonMissingPath('data.user_id')
             ->assertJsonPath('data.id', fn (string $id): bool => Str::isUuid($id));
 
         $this->assertDatabaseHas('task-category', [

@@ -3,24 +3,33 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskCategoryController;
-use app\model\Task;
+use App\Models\Task;
+use App\Models\TaskCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 
 Route::prefix('v1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
 
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
-
         Route::get('/user', function (Request $request) {
             return $request->user();
         });
 
         Route::patch('/user/profile', [ProfileController::class, 'update']);
-
         Route::put('/user/password', [ProfileController::class, 'password']);
+
+        Route::prefix('category')->group(function () {
+            Route::get('/', [TaskCategoryController::class, 'index']);
+            Route::get('/{id}', [TaskCategoryController::class, 'indexbyid']);
+            Route::patch("/{id}", [TaskCategoryController::class, 'update']);
+            Route::post('/', [TaskCategoryController::class, 'store']);
+            Route::delete('/{id}', [TaskCategoryController::class, 'destroy']);
+        });
 
         Route::prefix('tasks')->group(function () {
             Route::get('/', function (\Illuminate\Http\Request $request) {
@@ -32,7 +41,7 @@ Route::prefix('v1')->group(function () {
                     'title' => ['required', 'string', 'max:255'],
                     'description' => ['nullable', 'string'],
                     'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
-                    'category_id' => ['nullable', 'exists:task_categories,id'],
+                    'category_id' => ['nullable', Rule::exists(TaskCategory::class, 'id')],
                 ]);
 
                 $task = $request->user()->tasks()->create([
@@ -57,7 +66,7 @@ Route::prefix('v1')->group(function () {
                     'title' => ['sometimes', 'required', 'string', 'max:255'],
                     'description' => ['nullable', 'string'],
                     'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
-                    'category_id' => ['nullable', 'exists:task_categories,id'],
+                    'category_id' => ['nullable', Rule::exists(TaskCategory::class, 'id')],
                 ]);
 
                 $task->update($validated);
@@ -75,7 +84,7 @@ Route::prefix('v1')->group(function () {
                 });
 
             });
-        
+
             Route::get('/search', function (\Illuminate\Http\Request $request) {
                 $keyword = trim((string) $request->query('q', ''));
 
@@ -87,13 +96,5 @@ Route::prefix('v1')->group(function () {
                     'lists' => $keyword === '' ? [] : $request->user()->categories()->where('name', 'like', "%{$keyword}%")->get(),
                 ]);
             });
-
-            Route::prefix('category')->group(function () {
-            Route::get('/', [TaskCategoryController::class, 'index']);
-
-            Route::post('/', [TaskCategoryController::class, 'store']);
-
-            Route::delete('/{id}', [TaskCategoryController::class, 'destroy']);
-        });
     });
 });
