@@ -14,9 +14,12 @@ class TaskFactory extends Factory
 {
     public function definition(): array
     {
+        $category = TaskCategory::factory()->create();
+
         return [
             'id' => (string) Str::uuid(),
-            'category_id' => TaskCategory::factory()->create()->id,
+            'user_id' => $category->user_id,
+            'category_id' => $category->id,
             'title' => fake()->sentence(3),
             'description' => fake()->paragraph(),
             'created_at' => now(),

@@ -11,5 +11,5 @@ class Task extends Model
     use HasFactory, HasUuids;
     protected $table = 'task';
 
-    protected $fillable = ['id', 'category_id', 'title', 'description', 'created_at', 'updated_at', 'due_date', 'status', 'completed_at'];
+    protected $fillable = ['id', 'user_id', 'category_id', 'title', 'description', 'created_at', 'updated_at', 'due_date', 'status', 'completed_at'];
 }
