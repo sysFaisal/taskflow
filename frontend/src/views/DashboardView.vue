@@ -83,6 +83,20 @@ const handleLogout = async () => {
             <line x1="20" y1="20" x2="16.2" y2="16.2" />
           </svg>
         </div>
+
+        <!-- Ikon About Us (Menuju halaman /about) -->
+        <router-link
+          to="/about"
+          class="rail-icon rail-link"
+          title="About Us"
+          aria-label="About Us"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <circle cx="12" cy="8" r="0.8" fill="currentColor" />
+          </svg>
+        </router-link>
       </div>
 
       <!-- Ikon Sync / Logout di Bawah -->
@@ -331,6 +345,10 @@ const handleLogout = async () => {
   justify-content: center;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.rail-link {
+  text-decoration: none;
 }
 
 .rail-icon:not(.active):not(.rail-logout):hover {
