@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { logout } from '../api/auth'
 
@@ -13,6 +13,83 @@ const user = computed(() => {
     return null
   }
 })
+
+// State modal Search
+const isSearchOpen = ref(false)
+const searchQuery = ref('')
+const activeSearchFilter = ref('all') // 'all' | 'task' | 'list'
+const searchInputRef = ref(null)
+
+const listsData = ref([
+  { id: 'welcome', name: 'Welcome', count: 3, colorClass: 'list-blue' },
+  { id: 'study', name: 'Study', count: 1, colorClass: 'list-indigo' },
+  { id: 'shopping', name: 'Shopping', count: 0, colorClass: 'list-emerald' },
+  { id: 'work', name: 'Work', count: 0, colorClass: 'list-amber' },
+])
+
+const tasksData = ref([
+  { id: 1, title: 'Review database schema', listName: 'Welcome', due: 'Today' },
+  { id: 2, title: 'Setup API auth endpoints', listName: 'Work', due: 'Next 7 Days' },
+  { id: 3, title: 'Baca materi Vue 3 router', listName: 'Study', due: 'Next 7 Days' },
+])
+
+const openSearch = async () => {
+  isSearchOpen.value = true
+  await nextTick()
+  searchInputRef.value?.focus()
+}
+
+const closeSearch = () => {
+  isSearchOpen.value = false
+  searchQuery.value = ''
+  activeSearchFilter.value = 'all'
+}
+
+const handleClearOrClose = () => {
+  if (searchQuery.value.trim()) {
+    searchQuery.value = ''
+    nextTick(() => searchInputRef.value?.focus())
+  } else {
+    closeSearch()
+  }
+}
+
+const trimmedQuery = computed(() => searchQuery.value.trim().toLowerCase())
+
+const filteredTasks = computed(() => {
+  if (!trimmedQuery.value) return []
+  return tasksData.value.filter(
+    (item) =>
+      item.title.toLowerCase().includes(trimmedQuery.value) ||
+      item.listName.toLowerCase().includes(trimmedQuery.value)
+  )
+})
+
+const filteredLists = computed(() => {
+  if (!trimmedQuery.value) return []
+  return listsData.value.filter((item) =>
+    item.name.toLowerCase().includes(trimmedQuery.value)
+  )
+})
+
+const hasSearchResults = computed(() => {
+  if (activeSearchFilter.value === 'task') return filteredTasks.value.length > 0
+  if (activeSearchFilter.value === 'list') return filteredLists.value.length > 0
+  return filteredTasks.value.length > 0 || filteredLists.value.length > 0
+})
+
+const handleKeydown = (e) => {
+  if (e.key === 'Escape' && isSearchOpen.value) {
+    closeSearch()
+  }
+}
+
+watch(isSearchOpen, (open) => {
+  if (!open) searchQuery.value = ''
+})
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 const handleLogout = async () => {
   try {
@@ -77,12 +154,19 @@ const handleLogout = async () => {
         </div>
 
         <!-- Ikon Search (Kaca Pembesar) -->
-        <div class="rail-icon" title="Search">
+        <button
+          type="button"
+          class="rail-icon rail-btn"
+          :class="{ active: isSearchOpen }"
+          title="Search"
+          aria-label="Search"
+          @click="openSearch"
+        >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7" />
             <line x1="20" y1="20" x2="16.2" y2="16.2" />
           </svg>
-        </div>
+        </button>
 
         <!-- Ikon About Us (Menuju halaman /about) -->
         <router-link
@@ -154,48 +238,33 @@ const handleLogout = async () => {
         <div class="lists-section">
           <div class="lists-title">Lists</div>
 
-          <div class="menu-item">
-            <span class="item-svg list-blue">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <div
+            v-for="list in listsData"
+            :key="list.id"
+            class="menu-item"
+          >
+            <span class="item-svg" :class="list.colorClass">
+              <svg v-if="list.id === 'welcome'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="4" y1="7" x2="20" y2="7" />
                 <line x1="4" y1="12" x2="20" y2="12" />
                 <line x1="4" y1="17" x2="14" y2="17" />
               </svg>
-            </span>
-            <span class="item-text">Welcome</span>
-            <span class="item-count">3</span>
-          </div>
-
-          <div class="menu-item">
-            <span class="item-svg list-indigo">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg v-else-if="list.id === 'study'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                 <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
               </svg>
-            </span>
-            <span class="item-text">Study</span>
-            <span class="item-count">1</span>
-          </div>
-
-          <div class="menu-item">
-            <span class="item-svg list-emerald">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg v-else-if="list.id === 'shopping'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
-            </span>
-            <span class="item-text">Shopping</span>
-          </div>
-
-          <div class="menu-item">
-            <span class="item-svg list-amber">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="7" width="20" height="14" rx="2" />
                 <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
               </svg>
             </span>
-            <span class="item-text">Work</span>
+            <span class="item-text">{{ list.name }}</span>
+            <span v-if="list.count" class="item-count">{{ list.count }}</span>
           </div>
         </div>
       </div>
@@ -276,6 +345,128 @@ const handleLogout = async () => {
         </svg>
       </div>
     </main>
+
+    <!-- MODAL SEARCH (TEPAT DI TENGAH LAYAR) -->
+    <div
+      v-if="isSearchOpen"
+      class="search-backdrop"
+      @click.self="closeSearch"
+    >
+      <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search">
+        <!-- Bar Input + Garis Bawah Biru -->
+        <div class="search-input-wrap">
+          <svg class="search-leading-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16.2" y2="16.2" />
+          </svg>
+
+          <input
+            ref="searchInputRef"
+            v-model="searchQuery"
+            type="text"
+            class="search-input"
+            placeholder="Search tasks or lists..."
+          />
+
+          <button
+            type="button"
+            class="search-close-btn"
+            :title="searchQuery ? 'Clear keyword' : 'Close search'"
+            aria-label="Clear or close search"
+            @click="handleClearOrClose"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Chip Filter (All, Task, List) -->
+        <div class="search-filters">
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': activeSearchFilter === 'all' }"
+            @click="activeSearchFilter = 'all'"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': activeSearchFilter === 'task' }"
+            @click="activeSearchFilter = 'task'"
+          >
+            Task
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': activeSearchFilter === 'list' }"
+            @click="activeSearchFilter = 'list'"
+          >
+            List
+          </button>
+        </div>
+
+        <!-- Konten Hasil / Empty State -->
+        <div class="search-body">
+          <div v-if="!trimmedQuery" class="search-empty">
+            <div class="search-illustration">
+              <div class="search-blob"></div>
+              <svg class="search-art-svg" width="128" height="96" viewBox="0 0 128 96" fill="none">
+                <!-- Kartu belakang -->
+                <rect x="24" y="16" width="54" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="2" />
+                <line x1="34" y1="30" x2="64" y2="30" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
+                <line x1="34" y1="42" x2="58" y2="42" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
+                <line x1="34" y1="54" x2="50" y2="54" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
+                <!-- Kaca pembesar modern -->
+                <circle cx="72" cy="48" r="21" fill="#ffffff" stroke="#1e3a8a" stroke-width="3" />
+                <circle cx="72" cy="48" r="14" fill="#dbeafe" />
+                <path d="M64 44a9 9 0 0 1 11-5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="87" y1="63" x2="102" y2="78" stroke="#0066ff" stroke-width="6" stroke-linecap="round" />
+                <!-- Aksen kilau -->
+                <path d="M98 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#60a5fa" />
+                <circle cx="22" cy="68" r="3" fill="#0066ff" />
+                <circle cx="104" cy="42" r="2.5" fill="#93c5fd" />
+              </svg>
+            </div>
+            <p class="search-empty-title">Enter keywords to search</p>
+            <span class="search-empty-hint">Tekan <kbd>ESC</kbd> untuk menutup panel pencarian</span>
+          </div>
+
+          <div v-else-if="!hasSearchResults" class="search-empty">
+            <p class="search-empty-title">No matching results</p>
+            <span class="search-empty-hint">Tidak ditemukan hasil untuk "{{ searchQuery }}"</span>
+          </div>
+
+          <div v-else class="search-results">
+            <template v-if="activeSearchFilter !== 'list' && filteredTasks.length">
+              <div class="result-group-title">Tasks</div>
+              <div v-for="task in filteredTasks" :key="task.id" class="result-row">
+                <span class="result-dot"></span>
+                <div class="result-meta">
+                  <strong>{{ task.title }}</strong>
+                  <small>{{ task.listName }} · {{ task.due }}</small>
+                </div>
+              </div>
+            </template>
+
+            <template v-if="activeSearchFilter !== 'task' && filteredLists.length">
+              <div class="result-group-title">Lists</div>
+              <div v-for="list in filteredLists" :key="list.id" class="result-row">
+                <span class="result-pill">{{ list.count }}</span>
+                <div class="result-meta">
+                  <strong>{{ list.name }}</strong>
+                  <small>List</small>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -345,6 +536,12 @@ const handleLogout = async () => {
   justify-content: center;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.rail-btn {
+  background: none;
+  border: none;
+  padding: 0;
 }
 
 .rail-link {
@@ -746,5 +943,235 @@ const handleLogout = async () => {
 .fab-circle:active {
   transform: translateY(0) scale(0.96);
   box-shadow: 0 4px 12px rgba(0, 102, 255, 0.12);
+}
+
+/* MODAL SEARCH (DI TENGAH LAYAR) */
+.search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(16, 24, 40, 0.32);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.search-modal {
+  width: 100%;
+  max-width: 720px;
+  min-height: 460px;
+  max-height: 82vh;
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(16, 24, 40, 0.2);
+  border: 1px solid #eaecf0;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 4px 12px;
+  border-bottom: 2px solid #0066ff;
+}
+
+.search-leading-icon {
+  color: #667085;
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 16px;
+  color: #101828;
+  background: transparent;
+}
+
+.search-input::placeholder {
+  color: #98a2b3;
+}
+
+.search-close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #667085;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.search-close-btn:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+.search-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.filter-chip {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #e4e7ec;
+  background: #ffffff;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-chip:hover {
+  background: #f9fafb;
+  border-color: #d0d5dd;
+}
+
+.filter-chip.is-active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #0066ff;
+  font-weight: 600;
+}
+
+.search-body {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-empty {
+  flex: 1;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.search-illustration {
+  position: relative;
+  width: 148px;
+  height: 108px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.search-blob {
+  position: absolute;
+  width: 124px;
+  height: 86px;
+  border-radius: 46% 54% 48% 52% / 55% 42% 58% 45%;
+  background: #f2f6ff;
+  z-index: 0;
+}
+
+.search-art-svg {
+  position: relative;
+  z-index: 1;
+}
+
+.search-empty-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.search-empty-hint {
+  font-size: 12px;
+  color: #98a2b3;
+}
+
+.search-empty-hint kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid #d0d5dd;
+  background: #f9fafb;
+  font-size: 11px;
+  color: #344054;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.result-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #98a2b3;
+  margin: 10px 0 4px;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #f2f4f7;
+  background: #fcfcfd;
+}
+
+.result-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0066ff;
+}
+
+.result-pill {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #0066ff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.result-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.result-meta strong {
+  font-size: 13px;
+  color: #101828;
+}
+
+.result-meta small {
+  font-size: 12px;
+  color: #667085;
 }
 </style>
