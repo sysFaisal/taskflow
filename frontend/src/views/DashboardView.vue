@@ -46,6 +46,33 @@ const selectedDateKey = ref(todayKey)
 const calendarViewMode = ref('Month')
 const showViewDropdown = ref(false)
 
+// State dropdown menu dummy pada tiap item Lists
+const openListMenuId = ref(null)
+const listMenuStyle = ref({})
+const listMenuActions = ['Edit', 'Duplicate', 'Delete']
+
+const closeListMenu = () => {
+  openListMenuId.value = null
+}
+
+const toggleListMenu = (listId, event) => {
+  if (openListMenuId.value === listId) {
+    closeListMenu()
+    return
+  }
+  const rect = event.currentTarget.getBoundingClientRect()
+  openListMenuId.value = listId
+  listMenuStyle.value = {
+    top: `${rect.bottom + 4}px`,
+    left: `${rect.left}px`,
+  }
+}
+
+const handleDummyListAction = () => {
+  // Dummy kosongan: sementara hanya menutup dropdown
+  closeListMenu()
+}
+
 // Dikosongkan sesuai permintaan agar kotak jadwal tugas di kalender kosong
 const tasksData = ref([])
 
@@ -157,16 +184,19 @@ const handleQuickCalendarAdd = () => {
 const openCalendar = () => {
   activeTab.value = 'calendar'
   showViewDropdown.value = false
+  closeListMenu()
 }
 
 const openTasks = () => {
   activeTab.value = 'tasks'
   showViewDropdown.value = false
+  closeListMenu()
 }
 
 const openSearch = async () => {
   isSearchOpen.value = true
   showViewDropdown.value = false
+  closeListMenu()
   await nextTick()
   searchInputRef.value?.focus()
 }
@@ -213,7 +243,18 @@ const hasSearchResults = computed(() => {
 const handleKeydown = (e) => {
   if (e.key === 'Escape') {
     showViewDropdown.value = false
+    closeListMenu()
     if (isSearchOpen.value) closeSearch()
+  }
+}
+
+const handleOutsideClick = (e) => {
+  if (
+    openListMenuId.value &&
+    !e.target?.closest?.('.list-menu-trigger') &&
+    !e.target?.closest?.('.list-dropdown-menu')
+  ) {
+    closeListMenu()
   }
 }
 
@@ -221,8 +262,14 @@ watch(isSearchOpen, (open) => {
   if (!open) searchQuery.value = ''
 })
 
-onMounted(() => window.addEventListener('keydown', handleKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('click', handleOutsideClick)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('click', handleOutsideClick)
+})
 
 const handleLogout = async () => {
   try {
@@ -281,24 +328,6 @@ const handleLogout = async () => {
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
         </button>
-
-        <!-- Ikon Fokus / Target -->
-        <div class="rail-icon" title="Focus">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="4" />
-          </svg>
-        </div>
-
-        <!-- Ikon Eisenhower Matrix (4 Kotak) -->
-        <div class="rail-icon" title="Matrix">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" />
-          </svg>
-        </div>
 
         <!-- Ikon Search (Kaca Pembesar) -->
         <button
@@ -388,7 +417,8 @@ const handleLogout = async () => {
           <div
             v-for="list in listsData"
             :key="list.id"
-            class="menu-item"
+            class="menu-item list-menu-item"
+            :class="{ 'is-menu-open': openListMenuId === list.id }"
           >
             <span class="item-svg" :class="list.colorClass">
               <svg v-if="list.id === 'welcome'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -412,6 +442,38 @@ const handleLogout = async () => {
             </span>
             <span class="item-text">{{ list.name }}</span>
             <span v-if="list.count" class="item-count">{{ list.count }}</span>
+
+            <button
+              type="button"
+              class="list-menu-trigger"
+              title="List options"
+              aria-label="List options"
+              @click.stop="toggleListMenu(list.id, $event)"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+          </div>
+
+          <div
+            v-if="openListMenuId"
+            class="list-dropdown-menu"
+            :style="listMenuStyle"
+            role="menu"
+          >
+            <button
+              v-for="action in listMenuActions"
+              :key="action"
+              type="button"
+              class="list-dropdown-item"
+              role="menuitem"
+              @click="handleDummyListAction"
+            >
+              {{ action }}
+            </button>
           </div>
         </div>
       </div>
@@ -1478,4 +1540,72 @@ const handleLogout = async () => {
 .result-meta { display: flex; flex-direction: column; }
 .result-meta strong { font-size: 13px; color: #101828; }
 .result-meta small { font-size: 12px; color: #667085; }
+
+/* Dropdown menu dummy pada item Lists */
+.list-menu-item.is-menu-open {
+  background-color: #eaecf0;
+  color: #101828;
+}
+
+.list-menu-trigger {
+  display: none;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #667085;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.list-menu-trigger:hover {
+  background-color: #d0d5dd;
+  color: #101828;
+}
+
+.list-menu-item:hover .item-count,
+.list-menu-item.is-menu-open .item-count {
+  display: none;
+}
+
+.list-menu-item:hover .list-menu-trigger,
+.list-menu-item.is-menu-open .list-menu-trigger {
+  display: inline-flex;
+}
+
+.list-dropdown-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 170px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.14);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.list-dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: #344054;
+  cursor: pointer;
+}
+
+.list-dropdown-item:hover {
+  background-color: #f2f4f7;
+  color: #101828;
+}
 </style>
