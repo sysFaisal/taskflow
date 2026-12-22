@@ -16,22 +16,39 @@ class TaskCategoryController extends Controller
     {
         $data = TaskCategory::where('user_id', $request->user()->id)->get()->makeHidden(['user_id']);
 
-        if ($data->isEmpty()){
+        if ($data->isEmpty()) {
             return ApiResponse::make(200, 'Belum ada kategori', $data);
         }
 
         return ApiResponse::make(200, 'Daftar kategori', $data);
     }
 
-    public function indexbyid(Request $request, String $id): JsonResponse
+    public function indexbyid(Request $request, string $id): JsonResponse
     {
         $category = $request->user()->categories()->find($id);
 
-        if ($category == null){
-             return ApiResponse::make(404, 'Kategori tidak ditemukan', null);
+        if ($category == null) {
+            return ApiResponse::make(404, 'Kategori tidak ditemukan', null);
         }
 
         return ApiResponse::make(200, 'Detail kategori', $category->makeHidden(['user_id']));
+    }
+
+    public function tasks(Request $request, string $id): JsonResponse
+    {
+        $category = $request->user()->categories()->find($id);
+
+        if ($category == null) {
+            return ApiResponse::make(404, 'Kategori tidak ditemukan', null);
+        }
+
+        $tasks = $category->tasks()->latest()->get();
+
+        if ($tasks->isEmpty()) {
+            return ApiResponse::make(200, 'Belum ada task di kategori ini', $tasks);
+        }
+
+        return ApiResponse::make(200, 'Daftar task kategori', $tasks);
     }
 
     public function update(UpdateTaskCategory $request, string $id): JsonResponse
@@ -58,7 +75,7 @@ class TaskCategoryController extends Controller
         if (! empty($data['icon_id']) && ! Icon::whereKey($data['icon_id'])->exists()) {
             return ApiResponse::make(422, 'Icon tidak ditemukan');
         }
-        
+
         $category->update($data);
 
         return ApiResponse::make(200, 'Kategori berhasil diperbarui', $category->makeHidden(['user_id']));
@@ -76,7 +93,7 @@ class TaskCategoryController extends Controller
             return ApiResponse::make(422, 'Kategori sudah ada');
         }
 
-        if (!empty($data['icon_id']) && ! Icon::whereKey($data['icon_id'])->exists()) {
+        if (! empty($data['icon_id']) && ! Icon::whereKey($data['icon_id'])->exists()) {
             return ApiResponse::make(422, 'Icon tidak ditemukan');
         }
 

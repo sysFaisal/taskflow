@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskCategoryController;
+use App\Http\Responses\ApiResponse;
 use App\Models\Task;
 use App\Models\TaskCategory;
 use Illuminate\Http\Request;
@@ -12,7 +13,6 @@ use Illuminate\Validation\Rule;
 Route::prefix('v1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
-
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -26,14 +26,15 @@ Route::prefix('v1')->group(function () {
         Route::prefix('category')->group(function () {
             Route::get('/', [TaskCategoryController::class, 'index']);
             Route::get('/{id}', [TaskCategoryController::class, 'indexbyid']);
-            Route::patch("/{id}", [TaskCategoryController::class, 'update']);
+            Route::get('/{id}/tasks', [TaskCategoryController::class, 'tasks']);
+            Route::patch('/{id}', [TaskCategoryController::class, 'update']);
             Route::post('/', [TaskCategoryController::class, 'store']);
             Route::delete('/{id}', [TaskCategoryController::class, 'destroy']);
         });
 
         Route::prefix('tasks')->group(function () {
-            Route::get('/', function (\Illuminate\Http\Request $request) {
-                return \App\Http\Responses\ApiResponse::make(200, 'Daftar task', $request->user()->tasks()->latest()->get());
+            Route::get('/', function (Request $request) {
+                return ApiResponse::make(200, 'Daftar task', $request->user()->tasks()->latest()->get());
             });
 
             Route::post('/', function (Request $request) {
@@ -77,24 +78,24 @@ Route::prefix('v1')->group(function () {
                 ]);
             });
 
-            Route::delete('/{id}', function (\Illuminate\Http\Request $request, string $id) {
+            Route::delete('/{id}', function (Request $request, string $id) {
                 $request->user()->tasks()->findOrFail($id)->delete();
 
-                return \App\Http\Responses\ApiResponse::make(200, 'Task dihapus');
-                });
-
+                return ApiResponse::make(200, 'Task dihapus');
             });
 
-            Route::get('/search', function (\Illuminate\Http\Request $request) {
-                $keyword = trim((string) $request->query('q', ''));
+        });
 
-                return \App\Http\Responses\ApiResponse::make(200, 'Hasil pencarian', [
-                    'tasks' => $keyword === '' ? [] : $request->user()->tasks()->where(function ($query) use ($keyword) {
-                        $query->where('title', 'like', "%{$keyword}%")
-                            ->orWhere('description', 'like', "%{$keyword}%");
-                    })->get(),
-                    'lists' => $keyword === '' ? [] : $request->user()->categories()->where('name', 'like', "%{$keyword}%")->get(),
-                ]);
-            });
+        Route::get('/search', function (Request $request) {
+            $keyword = trim((string) $request->query('q', ''));
+
+            return ApiResponse::make(200, 'Hasil pencarian', [
+                'tasks' => $keyword === '' ? [] : $request->user()->tasks()->where(function ($query) use ($keyword) {
+                    $query->where('title', 'like', "%{$keyword}%")
+                        ->orWhere('description', 'like', "%{$keyword}%");
+                })->get(),
+                'lists' => $keyword === '' ? [] : $request->user()->categories()->where('name', 'like', "%{$keyword}%")->get(),
+            ]);
+        });
     });
 });
