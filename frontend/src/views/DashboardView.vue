@@ -14,6 +14,9 @@ const user = computed(() => {
   }
 })
 
+// Navigasi tab aktif di rail kiri ('tasks' | 'calendar')
+const activeTab = ref('tasks')
+
 // State modal Search
 const isSearchOpen = ref(false)
 const searchQuery = ref('')
@@ -27,14 +30,143 @@ const listsData = ref([
   { id: 'work', name: 'Work', count: 0, colorClass: 'list-amber' },
 ])
 
-const tasksData = ref([
-  { id: 1, title: 'Review database schema', listName: 'Welcome', due: 'Today' },
-  { id: 2, title: 'Setup API auth endpoints', listName: 'Work', due: 'Next 7 Days' },
-  { id: 3, title: 'Baca materi Vue 3 router', listName: 'Study', due: 'Next 7 Days' },
-])
+// Format helper YYYY-MM-DD (lokal)
+const toDateKey = (date) => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const todayObj = new Date()
+const todayKey = toDateKey(todayObj)
+
+const currentMonthDate = ref(new Date(todayObj.getFullYear(), todayObj.getMonth(), 1))
+const selectedDateKey = ref(todayKey)
+const calendarViewMode = ref('Month')
+const showViewDropdown = ref(false)
+
+// Dikosongkan sesuai permintaan agar kotak jadwal tugas di kalender kosong
+const tasksData = ref([])
+
+const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+const monthNameLabel = computed(() =>
+  currentMonthDate.value.toLocaleDateString('en-US', {
+    month: 'long',
+  })
+)
+
+const monthShortLabel = computed(() =>
+  currentMonthDate.value.toLocaleDateString('en-US', {
+    month: 'short',
+  })
+)
+
+const calendarCells = computed(() => {
+  const year = currentMonthDate.value.getFullYear()
+  const month = currentMonthDate.value.getMonth()
+  const firstDayOfMonth = new Date(year, month, 1)
+  const startWeekday = firstDayOfMonth.getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const prevMonthDays = new Date(year, month, 0).getDate()
+
+  const cells = []
+
+  // Hari dari bulan sebelumnya
+  for (let i = startWeekday - 1; i >= 0; i--) {
+    const dayNum = prevMonthDays - i
+    const dt = new Date(year, month - 1, dayNum)
+    const key = toDateKey(dt)
+    cells.push({
+      key,
+      day: dayNum,
+      isFirstOfMonth: dayNum === 1,
+      monthShort: dt.toLocaleDateString('en-US', { month: 'short' }),
+      inMonth: false,
+      isToday: key === todayKey,
+    })
+  }
+
+  // Hari di bulan aktif
+  for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+    const dt = new Date(year, month, dayNum)
+    const key = toDateKey(dt)
+    cells.push({
+      key,
+      day: dayNum,
+      isFirstOfMonth: dayNum === 1,
+      monthShort: monthShortLabel.value,
+      inMonth: true,
+      isToday: key === todayKey,
+    })
+  }
+
+  // Sisa sel agar genap 42 (6 baris)
+  const remainder = 42 - cells.length
+  for (let dayNum = 1; dayNum <= remainder; dayNum++) {
+    const dt = new Date(year, month + 1, dayNum)
+    const key = toDateKey(dt)
+    cells.push({
+      key,
+      day: dayNum,
+      isFirstOfMonth: dayNum === 1,
+      monthShort: dt.toLocaleDateString('en-US', { month: 'short' }),
+      inMonth: false,
+      isToday: key === todayKey,
+    })
+  }
+
+  return cells
+})
+
+const prevMonth = () => {
+  currentMonthDate.value = new Date(
+    currentMonthDate.value.getFullYear(),
+    currentMonthDate.value.getMonth() - 1,
+    1
+  )
+}
+
+const nextMonth = () => {
+  currentMonthDate.value = new Date(
+    currentMonthDate.value.getFullYear(),
+    currentMonthDate.value.getMonth() + 1,
+    1
+  )
+}
+
+const goToToday = () => {
+  currentMonthDate.value = new Date(todayObj.getFullYear(), todayObj.getMonth(), 1)
+  selectedDateKey.value = todayKey
+}
+
+const selectCalendarDay = (cell) => {
+  selectedDateKey.value = cell.key
+  if (!cell.inMonth) {
+    const [y, m] = cell.key.split('-').map(Number)
+    currentMonthDate.value = new Date(y, m - 1, 1)
+  }
+}
+
+const handleQuickCalendarAdd = () => {
+  selectedDateKey.value = todayKey
+  currentMonthDate.value = new Date(todayObj.getFullYear(), todayObj.getMonth(), 1)
+}
+
+const openCalendar = () => {
+  activeTab.value = 'calendar'
+  showViewDropdown.value = false
+}
+
+const openTasks = () => {
+  activeTab.value = 'tasks'
+  showViewDropdown.value = false
+}
 
 const openSearch = async () => {
   isSearchOpen.value = true
+  showViewDropdown.value = false
   await nextTick()
   searchInputRef.value?.focus()
 }
@@ -79,8 +211,9 @@ const hasSearchResults = computed(() => {
 })
 
 const handleKeydown = (e) => {
-  if (e.key === 'Escape' && isSearchOpen.value) {
-    closeSearch()
+  if (e.key === 'Escape') {
+    showViewDropdown.value = false
+    if (isSearchOpen.value) closeSearch()
   }
 }
 
@@ -117,23 +250,37 @@ const handleLogout = async () => {
           </svg>
         </div>
 
-        <!-- Ikon Tasks (Aktif Biru) -->
-        <div class="rail-icon active" title="Tasks">
+        <!-- Ikon Tasks -->
+        <button
+          type="button"
+          class="rail-icon rail-btn"
+          :class="{ active: activeTab === 'tasks' && !isSearchOpen }"
+          title="Tasks"
+          aria-label="Tasks"
+          @click="openTasks"
+        >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="4" />
             <path d="M8 12.5l3 3 5.5-6" />
           </svg>
-        </div>
+        </button>
 
         <!-- Ikon Kalender -->
-        <div class="rail-icon" title="Calendar">
+        <button
+          type="button"
+          class="rail-icon rail-btn"
+          :class="{ active: activeTab === 'calendar' && !isSearchOpen }"
+          title="Calendar"
+          aria-label="Calendar"
+          @click="openCalendar"
+        >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="18" rx="3" />
             <line x1="16" y1="2" x2="16" y2="6" />
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-        </div>
+        </button>
 
         <!-- Ikon Fokus / Target -->
         <div class="rail-icon" title="Focus">
@@ -205,11 +352,11 @@ const handleLogout = async () => {
     </aside>
 
     <!-- 2. SIDEBAR NAVIGASI (TODAY, NEXT 7 DAYS, LISTS) -->
-    <aside class="nav-sidebar">
+    <aside v-if="activeTab !== 'calendar'" class="nav-sidebar">
       <div class="sidebar-top">
         <!-- Menu Filter Waktu -->
         <div class="menu-group">
-          <div class="menu-item">
+          <div class="menu-item" @click="openTasks">
             <span class="item-svg">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="18" rx="3" />
@@ -220,7 +367,7 @@ const handleLogout = async () => {
             <span class="item-text">Today</span>
           </div>
 
-          <div class="menu-item active">
+          <div class="menu-item active" @click="openTasks">
             <span class="item-svg active-blue">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="18" rx="3" />
@@ -278,72 +425,172 @@ const handleLogout = async () => {
     </aside>
 
     <!-- 3. AREA KONTEN UTAMA KANAN -->
-    <main class="main-content">
-      <!-- Baris Judul Atas dengan Ikon Menu, Sort & More -->
-      <header class="content-header">
-        <div class="header-left">
-          <span class="header-menu-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
+    <main class="main-content" :class="{ 'is-calendar-mode': activeTab === 'calendar' }">
+      <!-- MODE TASKS (NEXT 7 DAYS) -->
+      <template v-if="activeTab === 'tasks'">
+        <header class="content-header">
+          <div class="header-left">
+            <span class="header-menu-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </span>
+            <h1>Next 7 Days</h1>
+          </div>
+
+          <div class="header-right">
+            <span class="header-action-icon" title="Sort">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 15l5 5 5-5" />
+                <path d="M7 9l5-5 5 5" />
+              </svg>
+            </span>
+            <span class="header-action-icon" title="More options">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </span>
+          </div>
+        </header>
+
+        <div class="add-task-placeholder">
+          <span class="placeholder-plus">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </span>
-          <h1>Next 7 Days</h1>
+          <span class="placeholder-text">Add task to "Inbox"</span>
         </div>
 
-        <div class="header-right">
-          <!-- Ikon Sort (Panah Atas-Bawah) -->
-          <span class="header-action-icon" title="Sort">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 15l5 5 5-5" />
-              <path d="M7 9l5-5 5 5" />
-            </svg>
-          </span>
-
-          <!-- Ikon More (Titik Tiga) -->
-          <span class="header-action-icon" title="More options">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="5" cy="12" r="1.8" />
-              <circle cx="12" cy="12" r="1.8" />
-              <circle cx="19" cy="12" r="1.8" />
-            </svg>
-          </span>
+        <div class="empty-state">
+          <div class="empty-illustration">
+            <div class="soft-circle"></div>
+            <div class="vivid-blue-card">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </div>
+          </div>
+          <h2>No tasks for the next 7 days</h2>
+          <p>Belum ada tugas terjadwal untuk 7 hari ke depan</p>
         </div>
-      </header>
 
-      <!-- Kotak Input Statis (+ Add task to "Inbox") -->
-      <div class="add-task-placeholder">
-        <span class="placeholder-plus">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <div class="fab-circle" @click="openCalendar" title="Open Calendar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0066ff" stroke-width="2.6" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-        </span>
-        <span class="placeholder-text">Add task to "Inbox"</span>
-      </div>
-
-      <!-- Area Kosong di Tengah (Empty State) -->
-      <div class="empty-state">
-        <div class="empty-illustration">
-          <div class="soft-circle"></div>
-          <div class="vivid-blue-card">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-          </div>
         </div>
-        <h2>No tasks for the next 7 days</h2>
-        <p>Belum ada tugas terjadwal untuk 7 hari ke depan</p>
-      </div>
+      </template>
 
-      <!-- Floating Action Button (FAB) Pojok Kanan Bawah dengan Ikon Plus -->
-      <div class="fab-circle">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0066ff" stroke-width="2.6" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-        </svg>
-      </div>
+      <!-- MODE CALENDAR MONTH VIEW (KOSONG PADA KOTAK JADWAL) -->
+      <template v-else>
+        <header class="cal-topbar">
+          <div class="cal-title-group">
+            <span class="cal-title-badge" aria-hidden="true"></span>
+            <h1 class="cal-month-title">{{ monthNameLabel }}</h1>
+          </div>
+
+          <div class="cal-actions">
+            <button type="button" class="cal-icon-btn" title="New" aria-label="New" @click="handleQuickCalendarAdd">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+
+            <div class="cal-dropdown-wrap">
+              <button
+                type="button"
+                class="cal-dropdown-btn"
+                @click="showViewDropdown = !showViewDropdown"
+              >
+                <span>{{ calendarViewMode }}</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              <div v-if="showViewDropdown" class="cal-dropdown-menu">
+                <button
+                  type="button"
+                  class="cal-dropdown-item"
+                  :class="{ 'is-active': calendarViewMode === 'Month' }"
+                  @click="calendarViewMode = 'Month'; showViewDropdown = false"
+                >
+                  Month
+                </button>
+                <button
+                  type="button"
+                  class="cal-dropdown-item"
+                  @click="openTasks"
+                >
+                  Tasks View
+                </button>
+              </div>
+            </div>
+
+            <div class="cal-stepper">
+              <button type="button" class="cal-stepper-btn" @click="prevMonth" aria-label="Previous month">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <button type="button" class="cal-stepper-today" @click="goToToday">Today</button>
+              <button type="button" class="cal-stepper-btn" @click="nextMonth" aria-label="Next month">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" class="cal-icon-btn" title="More" aria-label="More" @click="openTasks">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <section class="cal-month-board">
+          <div class="cal-weekdays">
+            <div v-for="day in dayNames" :key="day" class="cal-weekday">
+              {{ day }}
+            </div>
+          </div>
+
+          <div class="cal-grid">
+            <button
+              v-for="cell in calendarCells"
+              :key="cell.key"
+              type="button"
+              class="cal-cell"
+              :class="{
+                'is-outside': !cell.inMonth,
+                'is-today': cell.isToday,
+                'is-selected': cell.key === selectedDateKey,
+              }"
+              @click="selectCalendarDay(cell)"
+            >
+              <span class="cal-date-label">
+                <template v-if="cell.isFirstOfMonth">{{ cell.monthShort }} {{ cell.day }}</template>
+                <template v-else>{{ cell.day }}</template>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <button type="button" class="cal-fab" title="Back to Tasks" aria-label="Back to Tasks" @click="openTasks">
+          <span class="cal-fab-inner"></span>
+        </button>
+      </template>
     </main>
 
     <!-- MODAL SEARCH (TEPAT DI TENGAH LAYAR) -->
@@ -353,7 +600,6 @@ const handleLogout = async () => {
       @click.self="closeSearch"
     >
       <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search">
-        <!-- Bar Input + Garis Bawah Biru -->
         <div class="search-input-wrap">
           <svg class="search-leading-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7" />
@@ -382,7 +628,6 @@ const handleLogout = async () => {
           </button>
         </div>
 
-        <!-- Chip Filter (All, Task, List) -->
         <div class="search-filters">
           <button
             type="button"
@@ -410,23 +655,19 @@ const handleLogout = async () => {
           </button>
         </div>
 
-        <!-- Konten Hasil / Empty State -->
         <div class="search-body">
           <div v-if="!trimmedQuery" class="search-empty">
             <div class="search-illustration">
               <div class="search-blob"></div>
               <svg class="search-art-svg" width="128" height="96" viewBox="0 0 128 96" fill="none">
-                <!-- Kartu belakang -->
                 <rect x="24" y="16" width="54" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="2" />
                 <line x1="34" y1="30" x2="64" y2="30" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
                 <line x1="34" y1="42" x2="58" y2="42" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
                 <line x1="34" y1="54" x2="50" y2="54" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round" />
-                <!-- Kaca pembesar modern -->
                 <circle cx="72" cy="48" r="21" fill="#ffffff" stroke="#1e3a8a" stroke-width="3" />
                 <circle cx="72" cy="48" r="14" fill="#dbeafe" />
                 <path d="M64 44a9 9 0 0 1 11-5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
                 <line x1="87" y1="63" x2="102" y2="78" stroke="#0066ff" stroke-width="6" stroke-linecap="round" />
-                <!-- Aksen kilau -->
                 <path d="M98 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#60a5fa" />
                 <circle cx="22" cy="68" r="3" fill="#0066ff" />
                 <circle cx="104" cy="42" r="2.5" fill="#93c5fd" />
@@ -517,15 +758,6 @@ const handleLogout = async () => {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.rail-avatar:hover {
-  transform: scale(1.05);
-  box-shadow: 0 3px 10px rgba(31, 36, 45, 0.22);
-}
-
-.rail-avatar:active {
-  transform: scale(0.95);
-}
-
 .rail-icon {
   width: 32px;
   height: 32px;
@@ -560,10 +792,6 @@ const handleLogout = async () => {
 
 .rail-icon.active:hover {
   background-color: #0052cc;
-}
-
-.rail-icon:active {
-  transform: scale(0.94);
 }
 
 .rail-bottom {
@@ -640,30 +868,10 @@ const handleLogout = async () => {
   color: #101828;
 }
 
-.menu-item:not(.active):hover .item-svg:not(.list-blue):not(.list-indigo):not(.list-emerald):not(.list-amber) {
-  color: #344054;
-}
-
-.menu-item:not(.active):hover .item-count {
-  color: #667085;
-}
-
-.menu-item:not(.active):active {
-  background-color: #dfe3e8;
-}
-
 .menu-item.active {
   background-color: #e8f1ff;
   color: #0066ff;
   font-weight: 600;
-}
-
-.menu-item.active:hover {
-  background-color: #dceaff;
-}
-
-.menu-item.active:active {
-  background-color: #cfe1ff;
 }
 
 .item-svg {
@@ -672,38 +880,20 @@ const handleLogout = async () => {
   justify-content: center;
   color: #667085;
   flex-shrink: 0;
-  transition: color 0.15s ease;
 }
 
-.item-svg.active-blue {
-  color: #0066ff;
-}
+.item-svg.active-blue { color: #0066ff; }
+.item-svg.list-blue { color: #0066ff; }
+.item-svg.list-indigo { color: #6366f1; }
+.item-svg.list-emerald { color: #10b981; }
+.item-svg.list-amber { color: #f59e0b; }
 
-.item-svg.list-blue {
-  color: #0066ff;
-}
-
-.item-svg.list-indigo {
-  color: #6366f1;
-}
-
-.item-svg.list-emerald {
-  color: #10b981;
-}
-
-.item-svg.list-amber {
-  color: #f59e0b;
-}
-
-.item-text {
-  flex: 1;
-}
+.item-text { flex: 1; }
 
 .item-count {
   font-size: 12px;
   color: #98a2b3;
   font-weight: 500;
-  transition: color 0.15s ease;
 }
 
 .sidebar-footer {
@@ -715,24 +905,6 @@ const handleLogout = async () => {
   justify-content: flex-end;
 }
 
-.sidebar-footer svg {
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, stroke 0.15s ease;
-}
-
-.sidebar-footer svg:hover {
-  background-color: #eaecf0;
-  stroke: #344054;
-}
-
-.sidebar-footer svg:active {
-  background-color: #dfe3e8;
-}
-
 /* 3. AREA KONTEN UTAMA KANAN */
 .main-content {
   flex: 1;
@@ -742,6 +914,11 @@ const handleLogout = async () => {
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow: hidden;
+}
+
+.main-content.is-calendar-mode {
+  padding: 18px 24px 16px;
 }
 
 .content-header {
@@ -749,6 +926,7 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 18px;
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -761,14 +939,12 @@ const handleLogout = async () => {
   width: 28px;
   height: 28px;
   margin-left: -5px;
-  margin-right: -5px;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #667085;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .header-menu-icon:hover {
@@ -776,17 +952,11 @@ const handleLogout = async () => {
   color: #101828;
 }
 
-.header-menu-icon:active {
-  background-color: #e4e7ec;
-  transform: scale(0.94);
-}
-
 .content-header h1 {
   font-size: 19px;
   font-weight: 700;
   color: #101828;
   margin: 0;
-  letter-spacing: -0.2px;
 }
 
 .header-right {
@@ -804,62 +974,22 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
-.header-action-icon:hover {
-  background-color: #f2f4f7;
-  color: #101828;
-}
-
-.header-action-icon:active {
-  background-color: #e4e7ec;
-  transform: scale(0.94);
-}
-
-/* Kotak Tambah Task Statis */
+/* Tasks Placeholder & Empty State */
 .add-task-placeholder {
   width: 100%;
   height: 44px;
   background-color: #f2f4f7;
-  border: 1px solid transparent;
   border-radius: 10px;
   padding: 0 14px;
   display: flex;
   align-items: center;
   gap: 10px;
-  cursor: text;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.add-task-placeholder:hover {
-  background-color: #ebeff4;
-  border-color: #d0d5dd;
-}
-
-.add-task-placeholder:hover .placeholder-plus {
-  color: #0066ff;
-}
-
-.add-task-placeholder:hover .placeholder-text {
-  color: #667085;
-}
-
-.placeholder-plus {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   color: #98a2b3;
-  transition: color 0.15s ease;
-}
-
-.placeholder-text {
   font-size: 13px;
-  color: #98a2b3;
-  transition: color 0.15s ease;
 }
 
-/* Empty State di Tengah */
 .empty-state {
   flex: 1;
   display: flex;
@@ -867,7 +997,6 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding-bottom: 24px;
 }
 
 .empty-illustration {
@@ -915,7 +1044,6 @@ const handleLogout = async () => {
   margin: 0;
 }
 
-/* Floating Action Button (FAB) */
 .fab-circle {
   position: absolute;
   right: 26px;
@@ -930,19 +1058,247 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.fab-circle:hover {
-  background-color: #f0f6ff;
-  border-color: #bfdbfe;
-  box-shadow: 0 10px 24px rgba(0, 102, 255, 0.16);
-  transform: translateY(-2px) scale(1.04);
+/* CALENDAR MONTH VIEW (SESUAI REFERENSI, KOTAK KOSONG) */
+.cal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-shrink: 0;
 }
 
-.fab-circle:active {
-  transform: translateY(0) scale(0.96);
-  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.12);
+.cal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cal-title-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #d0d5dd;
+}
+
+.cal-month-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #101828;
+  letter-spacing: -0.02em;
+}
+
+.cal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #eaecf0;
+  background: #f9fafb;
+  color: #344054;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.cal-icon-btn:hover {
+  background: #eef2f6;
+}
+
+.cal-dropdown-wrap {
+  position: relative;
+}
+
+.cal-dropdown-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #eaecf0;
+  background: #f9fafb;
+  color: #344054;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.cal-dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 20;
+  min-width: 132px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(16, 24, 40, 0.12);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cal-dropdown-item {
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: #344054;
+  cursor: pointer;
+}
+
+.cal-dropdown-item:hover,
+.cal-dropdown-item.is-active {
+  background: #eff6ff;
+  color: #0066ff;
+}
+
+.cal-stepper {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #eaecf0;
+  background: #f9fafb;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.cal-stepper-btn,
+.cal-stepper-today {
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #344054;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-stepper-btn {
+  width: 28px;
+}
+
+.cal-stepper-today {
+  padding: 0 10px;
+}
+
+.cal-stepper-btn:hover,
+.cal-stepper-today:hover {
+  background: #eef2f6;
+}
+
+.cal-month-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #eaecf0;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-bottom: 1px solid #eaecf0;
+}
+
+.cal-weekday {
+  padding: 10px 0 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: #667085;
+}
+
+.cal-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+}
+
+.cal-cell {
+  border: none;
+  border-bottom: 1px solid #f2f4f7;
+  background: #ffffff;
+  padding: 8px 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.cal-cell:hover {
+  background: #f9fbff;
+}
+
+.cal-cell.is-selected {
+  background: #f5f9ff;
+}
+
+.cal-date-label {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.cal-cell.is-outside .cal-date-label {
+  color: #b8c0cc;
+  font-weight: 400;
+}
+
+.cal-cell.is-today .cal-date-label {
+  background: #0066ff;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.cal-fab {
+  position: fixed;
+  right: 26px;
+  bottom: 24px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid #eaecf0;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 15;
+}
+
+.cal-fab-inner {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #0066ff;
 }
 
 /* MODAL SEARCH (DI TENGAH LAYAR) */
@@ -970,7 +1326,6 @@ const handleLogout = async () => {
   padding: 24px 28px;
   display: flex;
   flex-direction: column;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .search-input-wrap {
@@ -981,10 +1336,7 @@ const handleLogout = async () => {
   border-bottom: 2px solid #0066ff;
 }
 
-.search-leading-icon {
-  color: #667085;
-  flex-shrink: 0;
-}
+.search-leading-icon { color: #667085; flex-shrink: 0; }
 
 .search-input {
   flex: 1;
@@ -993,10 +1345,6 @@ const handleLogout = async () => {
   font-size: 16px;
   color: #101828;
   background: transparent;
-}
-
-.search-input::placeholder {
-  color: #98a2b3;
 }
 
 .search-close-btn {
@@ -1010,17 +1358,12 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.search-close-btn:hover {
-  background: #f2f4f7;
-  color: #101828;
-}
+.search-close-btn:hover { background: #f2f4f7; color: #101828; }
 
 .search-filters {
   display: flex;
-  align-items: center;
   gap: 8px;
   margin-top: 16px;
 }
@@ -1035,12 +1378,6 @@ const handleLogout = async () => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.filter-chip:hover {
-  background: #f9fafb;
-  border-color: #d0d5dd;
 }
 
 .filter-chip.is-active {
@@ -1088,23 +1425,10 @@ const handleLogout = async () => {
   z-index: 0;
 }
 
-.search-art-svg {
-  position: relative;
-  z-index: 1;
-}
+.search-art-svg { position: relative; z-index: 1; }
 
-.search-empty-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #344054;
-}
-
-.search-empty-hint {
-  font-size: 12px;
-  color: #98a2b3;
-}
-
+.search-empty-title { margin: 0; font-size: 14px; font-weight: 600; color: #344054; }
+.search-empty-hint { font-size: 12px; color: #98a2b3; }
 .search-empty-hint kbd {
   padding: 1px 6px;
   border-radius: 5px;
@@ -1114,11 +1438,7 @@ const handleLogout = async () => {
   color: #344054;
 }
 
-.search-results {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+.search-results { display: flex; flex-direction: column; gap: 6px; }
 
 .result-group-title {
   font-size: 11px;
@@ -1139,12 +1459,7 @@ const handleLogout = async () => {
   background: #fcfcfd;
 }
 
-.result-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #0066ff;
-}
+.result-dot { width: 8px; height: 8px; border-radius: 50%; background: #0066ff; }
 
 .result-pill {
   min-width: 24px;
@@ -1160,18 +1475,7 @@ const handleLogout = async () => {
   justify-content: center;
 }
 
-.result-meta {
-  display: flex;
-  flex-direction: column;
-}
-
-.result-meta strong {
-  font-size: 13px;
-  color: #101828;
-}
-
-.result-meta small {
-  font-size: 12px;
-  color: #667085;
-}
+.result-meta { display: flex; flex-direction: column; }
+.result-meta strong { font-size: 13px; color: #101828; }
+.result-meta small { font-size: 12px; color: #667085; }
 </style>
