@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Task;
 use App\Models\TaskCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,5 +121,64 @@ class TaskCategoryTest extends TestCase
             ->assertNotFound();
 
         $this->assertDatabaseHas('task-category', ['id' => $category->id]);
+    }
+
+    public function test_tasks_returns_only_tasks_of_that_category(): void
+    {
+        $user = User::factory()->create();
+        $category = TaskCategory::factory()->create(['user_id' => $user->id]);
+        $otherCategory = TaskCategory::factory()->create(['user_id' => $user->id]);
+
+        $task = Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+        ]);
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $otherCategory->id,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $response = $this->getJson("/api/v1/category/{$category->id}/tasks")
+            ->assertOk()
+            ->assertJsonPath('code', 200)
+            ->assertJsonPath('message', 'Daftar task kategori');
+
+        $this->assertCount(1, $response->json('data'));
+        $this->assertSame($task->id, $response->json('data.0.id'));
+    }
+
+    public function test_tasks_returns_empty_array_for_category_without_tasks(): void
+    {
+        $user = User::factory()->create();
+        $category = TaskCategory::factory()->create(['user_id' => $user->id]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson("/api/v1/category/{$category->id}/tasks")
+            ->assertOk()
+            ->assertJsonPath('message', 'Belum ada task di kategori ini')
+            ->assertJsonPath('data', []);
+    }
+
+    public function test_tasks_refuses_other_users_category(): void
+    {
+        $category = TaskCategory::factory()->create();
+
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson("/api/v1/category/{$category->id}/tasks")
+            ->assertNotFound()
+            ->assertJsonPath('code', 404)
+            ->assertJsonPath('message', 'Kategori tidak ditemukan');
+    }
+
+    public function test_guest_cannot_list_category_tasks(): void
+    {
+        $category = TaskCategory::factory()->create();
+
+        $this->getJson("/api/v1/category/{$category->id}/tasks")
+            ->assertUnauthorized();
     }
 }
