@@ -44,11 +44,12 @@ class TaskCategoryController extends Controller
 
         $tasks = $category->tasks()->latest()->get();
 
+        // protected $fillable = ['id', 'user_id', 'category_id', 'title', 'description', 'created_at', 'updated_at', 'due_date', 'status', 'completed_at'];
         if ($tasks->isEmpty()) {
-            return ApiResponse::make(200, 'Belum ada task di kategori ini', $tasks);
+            return ApiResponse::make(200, 'Belum ada task di kategori ini', $tasks->makeHidden(['user_id', 'category_id', 'description']));
         }
 
-        return ApiResponse::make(200, 'Daftar task kategori', $tasks);
+        return ApiResponse::make(200, 'Daftar task kategori', $tasks->makeHidden(['user_id', 'category_id', 'description']));
     }
 
     public function update(UpdateTaskCategory $request, string $id): JsonResponse

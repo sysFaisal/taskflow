@@ -32,6 +32,12 @@ class AuthController extends Controller
             'password_hash' => Hash::make($password),
         ]);
 
+        $user->categories()->createMany([
+            ['name' => 'Welcome'],
+            ['name' => 'Study'],
+            ['name' => 'Work'],
+        ]);
+
         $token = $user->createToken('auth')->plainTextToken;
 
         return ApiResponse::make(201, 'Registrasi berhasil', [
