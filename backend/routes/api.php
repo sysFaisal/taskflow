@@ -3,12 +3,10 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskCategoryController;
+use App\Http\Controllers\TaskController;
 use App\Http\Responses\ApiResponse;
-use App\Models\Task;
-use App\Models\TaskCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Validation\Rule;
 
 Route::prefix('v1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
@@ -25,65 +23,22 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('category')->group(function () {
             Route::get('/', [TaskCategoryController::class, 'index']);
-            Route::get('/{id}', [TaskCategoryController::class, 'indexbyid']);
-            Route::get('/{id}/tasks', [TaskCategoryController::class, 'tasks']);
-            Route::patch('/{id}', [TaskCategoryController::class, 'update']);
             Route::post('/', [TaskCategoryController::class, 'store']);
+
+            Route::get('/{id}', [TaskCategoryController::class, 'indexbyid']);
+            Route::patch('/{id}', [TaskCategoryController::class, 'update']);
             Route::delete('/{id}', [TaskCategoryController::class, 'destroy']);
+
+            Route::get('/{id}/tasks', [TaskCategoryController::class, 'tasks']);
         });
 
         Route::prefix('tasks')->group(function () {
-            Route::get('/', function (Request $request) {
-                return ApiResponse::make(200, 'Daftar task', $request->user()->tasks()->latest()->get());
-            });
+            Route::post('/', [TaskController::class, 'store']);
+            Route::get('/', [TaskController::class, 'indexbytime']);
 
-            Route::post('/', function (Request $request) {
-                $validated = $request->validate([
-                    'title' => ['required', 'string', 'max:255'],
-                    'description' => ['nullable', 'string'],
-                    'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
-                    'category_id' => ['nullable', Rule::exists(TaskCategory::class, 'id')],
-                ]);
-
-                $task = $request->user()->tasks()->create([
-                    'title' => $validated['title'],
-                    'description' => $validated['description'] ?? null,
-                    'status' => $validated['status'] ?? 'pending',
-                    'category_id' => $validated['category_id'] ?? null,
-                ]);
-
-                return response()->json([
-                    'message' => 'Task berhasil ditambahkan',
-                    'data' => $task,
-                ], 201);
-            });
-
-            Route::match(['put', 'patch'], '/{id}', function (Request $request, string $id) {
-                $task = Task::where('id', $id)
-                    ->where('user_id', $request->user()->id)
-                    ->firstOrFail();
-
-                $validated = $request->validate([
-                    'title' => ['sometimes', 'required', 'string', 'max:255'],
-                    'description' => ['nullable', 'string'],
-                    'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
-                    'category_id' => ['nullable', Rule::exists(TaskCategory::class, 'id')],
-                ]);
-
-                $task->update($validated);
-
-                return response()->json([
-                    'message' => 'Task berhasil diperbarui',
-                    'data' => $task->fresh(),
-                ]);
-            });
-
-            Route::delete('/{id}', function (Request $request, string $id) {
-                $request->user()->tasks()->findOrFail($id)->delete();
-
-                return ApiResponse::make(200, 'Task dihapus');
-            });
-
+            Route::get('/{id}', [TaskController::class, 'indexbyid']);
+            Route::patch('/{id}', [TaskController::class, 'update']);
+            Route::delete('/{id}', [TaskController::class, 'destroy']);
         });
 
         Route::get('/search', function (Request $request) {
