@@ -56,4 +56,20 @@ class TaskTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.category_id', $category->id);
     }
+
+    public function test_index_includes_category_name(): void
+    {
+        $user = User::factory()->create();
+        $category = TaskCategory::factory()->create(['user_id' => $user->id, 'name' => 'Welcome']);
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'title' => 'Tugas pertama',
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/tasks')->assertOk()
+            ->assertJsonPath('data.0.category.name', 'Welcome')
+            ->assertJsonPath('data.0.category.id', $category->id);
+    }
 }

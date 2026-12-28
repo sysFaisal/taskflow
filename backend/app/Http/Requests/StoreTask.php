@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\TaskCategory;
+use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreTask extends FormRequest
@@ -19,7 +20,7 @@ class StoreTask extends FormRequest
             'description' => ['nullable', 'string'],
             'icon_id' => ['nullable', 'uuid'],
             'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
-            'category_id' => ['required', Rule::exists(TaskCategor::class, 'id')],
+            'category_id' => ['required', Rule::exists(TaskCategory::class, 'id')],
             'due_date' => ['nullable', 'date', 'after_or_equal:now'],
         ];
     }

@@ -11,6 +11,13 @@ use Illuminate\Http\Request;
 
 class TaskController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->user()->tasks()->with('category:id,name')->latest()->get()->makeHidden(['user_id']);
+
+        return ApiResponse::make(200, 'Daftar semua task', $data);
+    }
+
     public function destroy(Request $request, string $id): JsonResponse
     {
         $request->user()->tasks()->findOrFail($id)->delete();
@@ -36,14 +43,14 @@ class TaskController extends Controller
                 break;
         }
 
-        return ApiResponse::make(200, 'Daftar task', $query->latest()->get()->makeHidden(['category_id']));
+        return ApiResponse::make(200, 'Daftar task', $query->with('category:id,name')->latest()->get()->makeHidden(['category_id']));
     }
 
 
     public function indexbyid(Request $request, string $id): JsonResponse
     {
 
-        $exits = $request->user()->tasks()->find($id);
+        $exits = $request->user()->tasks()->with('category:id,name')->find($id);
 
         if ($exits == null) {
             return ApiResponse::make(422, 'Task tidak ada');
@@ -63,7 +70,9 @@ class TaskController extends Controller
             return ApiResponse::make(422, 'Kategori tidak ada');
         }
 
+        $data['user_id'] = $request->user()->id;
         $done = $exits->tasks()->create($data);
+        $done->load('category:id,name');
 
         return ApiResponse::make(200, 'Berhasil', $done->makeHidden(['user_id']));
     }
@@ -73,7 +82,8 @@ class TaskController extends Controller
         $task = $request->user()->tasks()->findOrFail($id);
 
         $task->update($request->validated());
+        $task = $task->fresh()->load('category:id,name');
 
-        return ApiResponse::make(200, 'Task berhasil diperbarui', $task->fresh());
+        return ApiResponse::make(200, 'Task berhasil diperbarui', $task);
     }
 }
