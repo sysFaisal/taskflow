@@ -1,0 +1,35 @@
+/*
+ * Tailwind untuk komponen task saja.
+ * Preflight sengaja TIDAK diimport supaya halaman lain
+ * (Login, Register, sidebar, kalender, dll) tidak berubah.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme {
+  /* Warna brand & netral dari desain lama */
+  --color-brand: #0066ff;
+  --color-brand-hover: #0052cc;
+  --color-ink: #101828;
+  --color-ink-2: #1d2939;
+  --color-body: #344054;
+  --color-muted: #667085;
+  --color-subtle: #98a2b3;
+  --color-disabled: #b8c0cc;
+  --color-line: #eaecf0;
+  --color-line-soft: #f2f4f7;
+  --color-line-input: #d0d5dd;
+  --color-line-strong: #e4e7ec;
+  --color-fill: #f2f4f7;
+  --color-surface: #f9fafb;
+  --color-rose: #e11d48;
+  --color-danger: #dc2626;
+  --color-warn: #b54708;
+  --color-success: #067647;
+  --color-cell-outside: #c4ccd6;
+  --color-row-line: #f0f2f5;
+  --color-row-hover: #f8f9fb;
+  --color-blue-soft: #dbeafe;
+  --color-blue-faint: #eff6ff;
+}

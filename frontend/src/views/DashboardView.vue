@@ -1,7 +1,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { logout } from '../api/auth'
+import { getCategories } from '../api/category'
+import { getTasks, updateTask } from '../api/task'
+import IconRail from '../components/IconRail.vue'
+import TaskListView from '../components/tasks/TaskListView.vue'
+import TaskDetailPanel from '../components/tasks/TaskDetailPanel.vue'
+import { normalizeTask } from '../utils/task'
+import { toDateKey, todayKey } from '../utils/taskDate'
 
 const router = useRouter()
 
@@ -17,64 +23,102 @@ const user = computed(() => {
 // Navigasi tab aktif di rail kiri ('tasks' | 'calendar')
 const activeTab = ref('tasks')
 
+// View aktif: 'all' | 'completed' | 'trash'.
+// Today/Next7 dan Lists (kategori) dinonaktifkan dulu, bukan bagian
+// implementasi ini.
+const taskView = ref('all')
+
+const selectAllView = () => {
+  taskView.value = 'all'
+  selectedTaskId.value = null
+}
+
+const selectCompletedView = () => {
+  taskView.value = 'completed'
+  selectedTaskId.value = null
+}
+
+const selectTrashView = () => {
+  taskView.value = 'trash'
+  selectedTaskId.value = null
+}
+
 // State modal Search
 const isSearchOpen = ref(false)
 const searchQuery = ref('')
 const activeSearchFilter = ref('all') // 'all' | 'task' | 'list'
 const searchInputRef = ref(null)
 
-const listsData = ref([
-  { id: 'welcome', name: 'Welcome', count: 3, colorClass: 'list-blue' },
-  { id: 'study', name: 'Study', count: 1, colorClass: 'list-indigo' },
-  { id: 'shopping', name: 'Shopping', count: 0, colorClass: 'list-emerald' },
-  { id: 'work', name: 'Work', count: 0, colorClass: 'list-amber' },
-])
+// Warna list dirotasi karena API tidak mengirim info warna
+const colorClasses = ['list-blue', 'list-indigo', 'list-emerald', 'list-amber']
 
-// Format helper YYYY-MM-DD (lokal)
-const toDateKey = (date) => {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+const listsData = ref([])
+const listsLoading = ref(false)
+
+// Ambil daftar kategori dari GET /api/v1/category
+const fetchCategories = async () => {
+  listsLoading.value = true
+  try {
+    const res = await getCategories()
+    const items = res.data?.data ?? []
+    listsData.value = items.map((cat, i) => ({
+      id: cat.id,
+      name: cat.name,
+      count: 0,
+      colorClass: colorClasses[i % colorClasses.length],
+    }))
+  } catch {
+    // Biarkan list kosong bila gagal (token kedaluwarsa ditangani interceptor)
+    listsData.value = []
+  } finally {
+    listsLoading.value = false
+  }
 }
 
-const todayObj = new Date()
-const todayKey = toDateKey(todayObj)
+// Semua task user (view All)
+const tasksData = ref([])
+const tasksLoading = ref(false)
 
+const fetchTasks = async () => {
+  tasksLoading.value = true
+  try {
+    const res = await getTasks()
+    const items = res.data?.data ?? []
+    tasksData.value = items.map(normalizeTask)
+  } catch {
+    tasksData.value = []
+  } finally {
+    tasksLoading.value = false
+  }
+}
+
+// Task yang tampil mengikuti view aktif:
+// All → task aktif (completed & trash disembunyikan),
+// Completed → status 'completed', Trash → status 'trash'.
+const visibleTasks = computed(() => {
+  if (taskView.value === 'completed') {
+    return tasksData.value.filter((t) => t.status === 'completed')
+  }
+  if (taskView.value === 'trash') {
+    return tasksData.value.filter((t) => t.status === 'trash')
+  }
+  return tasksData.value.filter(
+    (t) => t.status !== 'completed' && t.status !== 'trash'
+  )
+})
+
+const viewTitle = computed(() => {
+  if (taskView.value === 'completed') return 'Completed'
+  if (taskView.value === 'trash') return 'Trash'
+  return 'All Tasks'
+})
+
+// --- Kalender ---
+const todayObj = new Date()
 const currentMonthDate = ref(new Date(todayObj.getFullYear(), todayObj.getMonth(), 1))
 const selectedDateKey = ref(todayKey)
 const calendarViewMode = ref('Month')
 const showViewDropdown = ref(false)
-
-// State dropdown menu dummy pada tiap item Lists
-const openListMenuId = ref(null)
-const listMenuStyle = ref({})
-const listMenuActions = ['Edit', 'Duplicate', 'Delete']
-
-const closeListMenu = () => {
-  openListMenuId.value = null
-}
-
-const toggleListMenu = (listId, event) => {
-  if (openListMenuId.value === listId) {
-    closeListMenu()
-    return
-  }
-  const rect = event.currentTarget.getBoundingClientRect()
-  openListMenuId.value = listId
-  listMenuStyle.value = {
-    top: `${rect.bottom + 4}px`,
-    left: `${rect.left}px`,
-  }
-}
-
-const handleDummyListAction = () => {
-  // Dummy kosongan: sementara hanya menutup dropdown
-  closeListMenu()
-}
-
-// Dikosongkan sesuai permintaan agar kotak jadwal tugas di kalender kosong
-const tasksData = ref([])
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -93,8 +137,7 @@ const monthShortLabel = computed(() =>
 const calendarCells = computed(() => {
   const year = currentMonthDate.value.getFullYear()
   const month = currentMonthDate.value.getMonth()
-  const firstDayOfMonth = new Date(year, month, 1)
-  const startWeekday = firstDayOfMonth.getDay()
+  const startWeekday = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const prevMonthDays = new Date(year, month, 0).getDate()
 
@@ -184,19 +227,17 @@ const handleQuickCalendarAdd = () => {
 const openCalendar = () => {
   activeTab.value = 'calendar'
   showViewDropdown.value = false
-  closeListMenu()
 }
 
 const openTasks = () => {
   activeTab.value = 'tasks'
   showViewDropdown.value = false
-  closeListMenu()
 }
 
+// --- Search ---
 const openSearch = async () => {
   isSearchOpen.value = true
   showViewDropdown.value = false
-  closeListMenu()
   await nextTick()
   searchInputRef.value?.focus()
 }
@@ -223,7 +264,7 @@ const filteredTasks = computed(() => {
   return tasksData.value.filter(
     (item) =>
       item.title.toLowerCase().includes(trimmedQuery.value) ||
-      item.listName.toLowerCase().includes(trimmedQuery.value)
+      (item.categoryName ?? '').toLowerCase().includes(trimmedQuery.value)
   )
 })
 
@@ -243,18 +284,7 @@ const hasSearchResults = computed(() => {
 const handleKeydown = (e) => {
   if (e.key === 'Escape') {
     showViewDropdown.value = false
-    closeListMenu()
     if (isSearchOpen.value) closeSearch()
-  }
-}
-
-const handleOutsideClick = (e) => {
-  if (
-    openListMenuId.value &&
-    !e.target?.closest?.('.list-menu-trigger') &&
-    !e.target?.closest?.('.list-dropdown-menu')
-  ) {
-    closeListMenu()
   }
 }
 
@@ -263,129 +293,112 @@ watch(isSearchOpen, (open) => {
 })
 
 onMounted(() => {
+  fetchCategories()
+  fetchTasks()
   window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('click', handleOutsideClick)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('click', handleOutsideClick)
 })
 
-const handleLogout = async () => {
+// --- Panel detail task (kanan) ---
+const selectedTaskId = ref(null)
+
+// Menu mobile: rail + sidebar disembunyikan, ditampilkan lewat tombol menu.
+const isMobileMenuOpen = ref(false)
+const toggleMobileMenu = () => {
+  isMobileMenuOpen.value = !isMobileMenuOpen.value
+}
+const closeMobileMenu = () => {
+  isMobileMenuOpen.value = false
+}
+
+const selectedTask = computed(
+  () => tasksData.value.find((t) => String(t.id) === String(selectedTaskId.value)) ?? null
+)
+const isDetailOpen = computed(() => activeTab.value === 'tasks' && selectedTask.value !== null)
+
+const openTaskDetail = (task) => {
+  selectedTaskId.value = task.id
+}
+
+const closeTaskDetail = () => {
+  selectedTaskId.value = null
+}
+
+// Ubah status task dengan optimistic update (dipakai toggle & menu opsi).
+const setTaskStatus = async (task, nextStatus) => {
+  const idx = tasksData.value.findIndex((t) => String(t.id) === String(task.id))
+  if (idx < 0) return
+  const prev = tasksData.value[idx].status
+  tasksData.value[idx] = { ...tasksData.value[idx], status: nextStatus }
   try {
-    await logout()
+    await updateTask(task.id, { status: nextStatus })
   } catch {
-    // Token mungkin sudah tidak valid; tetap bersihkan sesi lokal.
-  } finally {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    router.push('/login')
+    tasksData.value[idx] = { ...tasksData.value[idx], status: prev }
   }
+}
+
+const toggleTaskComplete = (task) => {
+  // Di view All: klik centang = tandai selesai.
+  // Di view Completed/Trash: klik centang = kembalikan ke 'pending'
+  // (di Trash artinya pulihkan kembali ke daftar).
+  const nextStatus =
+    taskView.value === 'all' && task.status !== 'completed'
+      ? 'completed'
+      : 'pending'
+  return setTaskStatus(task, nextStatus)
+}
+
+// Handler hasil dari komponen task (create/update/delete).
+const handleTaskCreated = (raw) => {
+  if (raw) tasksData.value.unshift(normalizeTask(raw))
+}
+
+const handleTaskUpdated = (updatedTask) => {
+  const idx = tasksData.value.findIndex((t) => String(t.id) === String(updatedTask.id))
+  if (idx >= 0) tasksData.value[idx] = { ...tasksData.value[idx], ...updatedTask }
+}
+
+const handleTaskDeleted = (id) => {
+  tasksData.value = tasksData.value.filter((t) => String(t.id) !== String(id))
+  selectedTaskId.value = null
 }
 </script>
 
 <template>
-  <div class="dashboard-mockup">
+  <div class="dashboard-mockup" :class="{ 'is-mobile-menu-open': isMobileMenuOpen }">
+    <div v-if="isMobileMenuOpen" class="mobile-menu-backdrop" @click="closeMobileMenu"></div>
     <!-- 1. RAIL IKON PALING KIRI (GAYA TICKTICK) -->
-    <aside class="icon-rail">
-      <div class="rail-top">
-        <!-- Avatar Profil User -->
-        <div class="rail-avatar" :title="user?.username || 'Profile'">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" />
-          </svg>
-        </div>
-
-        <!-- Ikon Tasks -->
-        <button
-          type="button"
-          class="rail-icon rail-btn"
-          :class="{ active: activeTab === 'tasks' && !isSearchOpen }"
-          title="Tasks"
-          aria-label="Tasks"
-          @click="openTasks"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <path d="M8 12.5l3 3 5.5-6" />
-          </svg>
-        </button>
-
-        <!-- Ikon Kalender -->
-        <button
-          type="button"
-          class="rail-icon rail-btn"
-          :class="{ active: activeTab === 'calendar' && !isSearchOpen }"
-          title="Calendar"
-          aria-label="Calendar"
-          @click="openCalendar"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="3" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-        </button>
-
-        <!-- Ikon Search (Kaca Pembesar) -->
-        <button
-          type="button"
-          class="rail-icon rail-btn"
-          :class="{ active: isSearchOpen }"
-          title="Search"
-          aria-label="Search"
-          @click="openSearch"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7" />
-            <line x1="20" y1="20" x2="16.2" y2="16.2" />
-          </svg>
-        </button>
-
-        <!-- Ikon About Us (Menuju halaman /about) -->
-        <router-link
-          to="/about"
-          class="rail-icon rail-link"
-          title="About Us"
-          aria-label="About Us"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <circle cx="12" cy="8" r="0.8" fill="currentColor" />
-          </svg>
-        </router-link>
-      </div>
-
-      <!-- Ikon Sync / Logout di Bawah -->
-      <div class="rail-bottom">
-        <div class="rail-icon" title="Sync">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 0 1-15.3 6.3L3 16" />
-            <path d="M3 12a9 9 0 0 1 15.3-6.3L21 8" />
-            <polyline points="21 3 21 8 16 8" />
-            <polyline points="3 21 3 16 8 16" />
-          </svg>
-        </div>
-
-        <button type="button" class="rail-icon rail-logout" title="Logout" @click="handleLogout">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-        </button>
-      </div>
-    </aside>
+    <IconRail
+      :active-tab="activeTab"
+      :is-search-open="isSearchOpen"
+      @open-tasks="openTasks"
+      @open-calendar="openCalendar"
+      @open-search="openSearch"
+    />
 
     <!-- 2. SIDEBAR NAVIGASI (TODAY, NEXT 7 DAYS, LISTS) -->
     <aside v-if="activeTab !== 'calendar'" class="nav-sidebar">
       <div class="sidebar-top">
         <!-- Menu Filter Waktu -->
         <div class="menu-group">
-          <div class="menu-item" @click="openTasks">
+          <button
+            type="button"
+            class="menu-item menu-btn"
+            :class="{ active: taskView === 'all', 'active-blue': taskView === 'all' }"
+            @click="selectAllView"
+          >
+            <span class="item-svg" :class="{ 'active-blue': taskView === 'all' }">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </span>
+            <span class="item-text">All</span>
+          </button>
+
+          <div class="menu-item is-disabled" aria-disabled="true" title="Belum tersedia">
             <span class="item-svg">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="18" rx="3" />
@@ -396,8 +409,8 @@ const handleLogout = async () => {
             <span class="item-text">Today</span>
           </div>
 
-          <div class="menu-item active" @click="openTasks">
-            <span class="item-svg active-blue">
+          <div class="menu-item is-disabled" aria-disabled="true" title="Belum tersedia">
+            <span class="item-svg">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="18" rx="3" />
                 <line x1="8" y1="2" x2="8" y2="6" />
@@ -417,8 +430,9 @@ const handleLogout = async () => {
           <div
             v-for="list in listsData"
             :key="list.id"
-            class="menu-item list-menu-item"
-            :class="{ 'is-menu-open': openListMenuId === list.id }"
+            class="menu-item list-menu-item is-disabled"
+            :aria-disabled="true"
+            title="Belum tersedia"
           >
             <span class="item-svg" :class="list.colorClass">
               <svg v-if="list.id === 'welcome'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -442,105 +456,64 @@ const handleLogout = async () => {
             </span>
             <span class="item-text">{{ list.name }}</span>
             <span v-if="list.count" class="item-count">{{ list.count }}</span>
-
-            <button
-              type="button"
-              class="list-menu-trigger"
-              title="List options"
-              aria-label="List options"
-              @click.stop="toggleListMenu(list.id, $event)"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="5" cy="12" r="1.8" />
-                <circle cx="12" cy="12" r="1.8" />
-                <circle cx="19" cy="12" r="1.8" />
-              </svg>
-            </button>
           </div>
 
-          <div
-            v-if="openListMenuId"
-            class="list-dropdown-menu"
-            :style="listMenuStyle"
-            role="menu"
+          <div class="other-title">Other</div>
+
+          <button
+            type="button"
+            class="menu-item completed-menu-item menu-btn"
+            :class="{ active: taskView === 'completed' }"
+            @click="selectCompletedView"
           >
-            <button
-              v-for="action in listMenuActions"
-              :key="action"
-              type="button"
-              class="list-dropdown-item"
-              role="menuitem"
-              @click="handleDummyListAction"
-            >
-              {{ action }}
-            </button>
-          </div>
+            <span class="item-svg" :class="{ 'active-blue': taskView === 'completed' }">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+              </svg>
+            </span>
+            <span class="item-text">Completed</span>
+          </button>
+
+          <button
+            type="button"
+            class="menu-item menu-btn"
+            :class="{ active: taskView === 'trash' }"
+            @click="selectTrashView"
+          >
+            <span class="item-svg" :class="{ 'active-blue': taskView === 'trash' }">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              </svg>
+            </span>
+            <span class="item-text">Trash</span>
+          </button>
         </div>
       </div>
 
-      <!-- Bagian Bawah Sidebar dengan Panah Kecil -->
-      <div class="sidebar-footer">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#98a2b3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
-      </div>
     </aside>
 
     <!-- 3. AREA KONTEN UTAMA KANAN -->
     <main class="main-content" :class="{ 'is-calendar-mode': activeTab === 'calendar' }">
-      <!-- MODE TASKS (NEXT 7 DAYS) -->
+      <!-- MODE TASKS (VIEW ALL) -->
       <template v-if="activeTab === 'tasks'">
-        <header class="content-header">
-          <div class="header-left">
-            <span class="header-menu-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-            </span>
-            <h1>Next 7 Days</h1>
-          </div>
-
-          <div class="header-right">
-            <span class="header-action-icon" title="Sort">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5" />
-                <path d="M7 9l5-5 5 5" />
-              </svg>
-            </span>
-            <span class="header-action-icon" title="More options">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="5" cy="12" r="1.8" />
-                <circle cx="12" cy="12" r="1.8" />
-                <circle cx="19" cy="12" r="1.8" />
-              </svg>
-            </span>
-          </div>
-        </header>
-
-        <div class="add-task-placeholder">
-          <span class="placeholder-plus">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </span>
-          <span class="placeholder-text">Add task to "Inbox"</span>
-        </div>
-
-        <div class="empty-state">
-          <div class="empty-illustration">
-            <div class="soft-circle"></div>
-            <div class="vivid-blue-card">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            </div>
-          </div>
-          <h2>No tasks for the next 7 days</h2>
-          <p>Belum ada tugas terjadwal untuk 7 hari ke depan</p>
-        </div>
+        <TaskListView
+          :title="viewTitle"
+          :tasks="visibleTasks"
+          :loading="tasksLoading"
+          :categories="listsData"
+          :selected-task-id="selectedTaskId"
+          :view="taskView"
+          :show-add-task="taskView === 'all'"
+          @open="openTaskDetail"
+          @toggle="toggleTaskComplete"
+          @status="setTaskStatus"
+          @delete="handleTaskDeleted"
+          @created="handleTaskCreated"
+          @menu="toggleMobileMenu"
+        />
 
         <div class="fab-circle" @click="openCalendar" title="Open Calendar">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0066ff" stroke-width="2.6" stroke-linecap="round">
@@ -655,6 +628,17 @@ const handleLogout = async () => {
       </template>
     </main>
 
+    <!-- Panel detail task: muncul di kanan saat task diklik -->
+    <TaskDetailPanel
+      v-if="isDetailOpen"
+      :task="selectedTask"
+      @close="closeTaskDetail"
+      @toggle="toggleTaskComplete"
+      @set-status="setTaskStatus"
+      @updated="handleTaskUpdated"
+      @deleted="handleTaskDeleted"
+    />
+
     <!-- MODAL SEARCH (TEPAT DI TENGAH LAYAR) -->
     <div
       v-if="isSearchOpen"
@@ -751,7 +735,7 @@ const handleLogout = async () => {
                 <span class="result-dot"></span>
                 <div class="result-meta">
                   <strong>{{ task.title }}</strong>
-                  <small>{{ task.listName }} · {{ task.due }}</small>
+                  <small>{{ task.categoryName || 'Tanpa kategori' }} · {{ task.due }}</small>
                 </div>
               </div>
             </template>
@@ -925,15 +909,42 @@ const handleLogout = async () => {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.menu-item:not(.active):hover {
+.menu-item:not(.active):not(.is-disabled):hover {
   background-color: #eaecf0;
   color: #101828;
+}
+
+.menu-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.menu-item.is-disabled {
+  color: #b8c0cc;
+  cursor: not-allowed;
+  pointer-events: none;
+  user-select: none;
 }
 
 .menu-item.active {
   background-color: #e8f1ff;
   color: #0066ff;
   font-weight: 600;
+}
+
+.other-title {
+  margin-top: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #98a2b3;
+  padding: 0 10px 6px 10px;
+}
+
+.completed-menu-item {
+  margin-top: 4px;
 }
 
 .item-svg {
@@ -958,15 +969,6 @@ const handleLogout = async () => {
   font-weight: 500;
 }
 
-.sidebar-footer {
-  height: 44px;
-  border-top: 1px solid #eaecf0;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 /* 3. AREA KONTEN UTAMA KANAN */
 .main-content {
   flex: 1;
@@ -983,129 +985,6 @@ const handleLogout = async () => {
   padding: 18px 24px 16px;
 }
 
-.content-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-  flex-shrink: 0;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.header-menu-icon {
-  width: 28px;
-  height: 28px;
-  margin-left: -5px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #667085;
-  cursor: pointer;
-}
-
-.header-menu-icon:hover {
-  background-color: #f2f4f7;
-  color: #101828;
-}
-
-.content-header h1 {
-  font-size: 19px;
-  font-weight: 700;
-  color: #101828;
-  margin: 0;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.header-action-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: #667085;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-/* Tasks Placeholder & Empty State */
-.add-task-placeholder {
-  width: 100%;
-  height: 44px;
-  background-color: #f2f4f7;
-  border-radius: 10px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #98a2b3;
-  font-size: 13px;
-}
-
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.empty-illustration {
-  width: 104px;
-  height: 104px;
-  border-radius: 22px;
-  background-color: #eff6ff;
-  position: relative;
-  margin-bottom: 18px;
-}
-
-.soft-circle {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background-color: #dbeafe;
-  position: absolute;
-  top: 20px;
-  left: 20px;
-}
-
-.vivid-blue-card {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background-color: #0066ff;
-  position: absolute;
-  bottom: 22px;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.empty-state h2 {
-  font-size: 15px;
-  font-weight: 700;
-  color: #101828;
-  margin: 0 0 6px 0;
-}
-
-.empty-state p {
-  font-size: 12px;
-  color: #98a2b3;
-  margin: 0;
-}
-
 .fab-circle {
   position: absolute;
   right: 26px;
@@ -1120,6 +999,61 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.mobile-menu-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .dashboard-mockup {
+    position: relative;
+  }
+
+  .icon-rail {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: none;
+  }
+
+  .nav-sidebar {
+    position: fixed;
+    left: 54px;
+    top: 0;
+    bottom: 0;
+    z-index: 59;
+    width: min(240px, calc(100vw - 54px));
+    transform: translateX(calc(-100% - 54px));
+    transition: transform 0.22s ease;
+    box-shadow: none;
+  }
+
+  .dashboard-mockup.is-mobile-menu-open .icon-rail {
+    transform: translateX(0);
+    box-shadow: none;
+  }
+
+  .dashboard-mockup.is-mobile-menu-open .nav-sidebar {
+    transform: translateX(0);
+    box-shadow: none;
+  }
+
+  .dashboard-mockup.is-mobile-menu-open .mobile-menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 58;
+    background: rgba(16, 24, 40, 0.32);
+  }
+
+  .main-content {
+    padding: 16px 16px 20px;
+  }
 }
 
 /* CALENDAR MONTH VIEW (SESUAI REFERENSI, KOTAK KOSONG) */
@@ -1540,72 +1474,4 @@ const handleLogout = async () => {
 .result-meta { display: flex; flex-direction: column; }
 .result-meta strong { font-size: 13px; color: #101828; }
 .result-meta small { font-size: 12px; color: #667085; }
-
-/* Dropdown menu dummy pada item Lists */
-.list-menu-item.is-menu-open {
-  background-color: #eaecf0;
-  color: #101828;
-}
-
-.list-menu-trigger {
-  display: none;
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #667085;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.list-menu-trigger:hover {
-  background-color: #d0d5dd;
-  color: #101828;
-}
-
-.list-menu-item:hover .item-count,
-.list-menu-item.is-menu-open .item-count {
-  display: none;
-}
-
-.list-menu-item:hover .list-menu-trigger,
-.list-menu-item.is-menu-open .list-menu-trigger {
-  display: inline-flex;
-}
-
-.list-dropdown-menu {
-  position: fixed;
-  z-index: 50;
-  min-width: 170px;
-  background: #ffffff;
-  border: 1px solid #e4e7ec;
-  border-radius: 12px;
-  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.14);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.list-dropdown-item {
-  width: 100%;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  padding: 8px 12px;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 500;
-  color: #344054;
-  cursor: pointer;
-}
-
-.list-dropdown-item:hover {
-  background-color: #f2f4f7;
-  color: #101828;
-}
 </style>

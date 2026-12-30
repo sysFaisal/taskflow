@@ -1,9 +1,21 @@
 <script setup>
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import IconRail from '../components/IconRail.vue';
 import faisalPhoto from './faisal.jpeg';
 import lukmanPhoto from './lukman.jpeg';
 import rizalPhoto from './rizal.jpeg';
 import fahmiPhoto from './fahmi.jpeg';
+
+const router = useRouter();
+const goToDashboard = (tab = 'tasks') => {
+  if (tab === 'calendar') {
+    sessionStorage.setItem('dashboardTab', 'calendar');
+  } else {
+    sessionStorage.removeItem('dashboardTab');
+  }
+  router.push('/');
+};
 
 const teamMembers = ref([
   {
@@ -58,8 +70,15 @@ const teamMembers = ref([
 </script>
 
 <template>
-  <main class="about-page">
-    <div class="about-container">
+  <div class="about-shell">
+    <IconRail
+      active-tab="tasks"
+      @open-tasks="goToDashboard('tasks')"
+      @open-calendar="goToDashboard('calendar')"
+      @open-search="goToDashboard('tasks')"
+    />
+    <main class="about-page">
+      <div class="about-container">
       <header class="about-header">
         <p class="about-subtitle">About Us</p>
         <h1 class="about-title">Meet Our Core Team</h1>
@@ -163,12 +182,29 @@ const teamMembers = ref([
           </div>
         </article>
       </section>
-    </div>
-  </main>
+      </div>
+    </main>
+  </div>
 </template>
 
 <style scoped>
+.about-shell {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.about-shell :deep(.icon-rail) {
+  height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
 .about-page {
+  flex: 1;
+  min-width: 0;
   min-height: 100vh;
   background: #ffffff;
   display: flex;
@@ -177,6 +213,17 @@ const teamMembers = ref([
   padding: 48px 24px;
   box-sizing: border-box;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .about-shell :deep(.icon-rail) {
+    width: 54px;
+  }
+
+  .about-page {
+    padding: 32px 16px;
+  }
 }
 
 .about-container {
