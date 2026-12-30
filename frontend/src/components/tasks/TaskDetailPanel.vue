@@ -8,7 +8,7 @@ const props = defineProps({
   task: { type: Object, required: true },
 })
 
-const emit = defineEmits(['close', 'toggle', 'updated', 'deleted'])
+const emit = defineEmits(['close', 'toggle', 'updated', 'deleted', 'set-status'])
 
 // --- State form ---
 const title = ref('')
@@ -157,6 +157,19 @@ const remove = async () => {
   }
 }
 
+// --- Menu status (Trash / Completed / Delete) di samping tanggal ---
+const showStatusMenu = ref(false)
+
+const setStatusFromMenu = (status) => {
+  showStatusMenu.value = false
+  emit('set-status', props.task, status)
+}
+
+const deleteFromMenu = () => {
+  showStatusMenu.value = false
+  remove()
+}
+
 // Autosize textarea deskripsi.
 const autosize = () => {
   const el = descRef.value
@@ -174,9 +187,15 @@ const onMediaChange = (e) => {
   isMobile.value = e.matches
 }
 
-// Escape menutup panel.
+// Escape menutup menu status dulu, baru panel.
 const handleKeydown = (e) => {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape') {
+    if (showStatusMenu.value) {
+      showStatusMenu.value = false
+      return
+    }
+    emit('close')
+  }
 }
 
 onMounted(async () => {
@@ -267,13 +286,76 @@ onBeforeUnmount(() => {
 
       <span class="flex-1"></span>
 
-      <button type="button" class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-muted hover:bg-line-soft hover:text-ink" title="Hapus task" aria-label="Hapus task" @click="remove">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 6h18" />
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-        </svg>
-      </button>
+      <!-- Menu status (di posisi icon hapus lama): trash / completed / delete -->
+      <div class="relative">
+        <button
+          type="button"
+          class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-muted hover:bg-line-soft hover:text-ink"
+          :class="{ 'bg-line-soft text-ink': showStatusMenu }"
+          title="Opsi task"
+          aria-label="Opsi task"
+          @click="showStatusMenu = !showStatusMenu"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
+          </svg>
+        </button>
+
+        <template v-if="showStatusMenu">
+          <div class="fixed inset-0 z-10" @click="showStatusMenu = false"></div>
+          <div
+            class="absolute right-0 top-9 z-20 flex w-52 flex-col rounded-[10px] border border-line bg-white p-1 shadow-[0_10px_24px_rgba(16,24,40,0.12)]"
+            role="menu"
+          >
+            <button
+              type="button"
+              class="flex cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 py-2 text-left text-[13px] font-medium text-body hover:bg-line-soft hover:text-ink"
+              role="menuitem"
+              @click="setStatusFromMenu('trash')"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted">
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              </svg>
+              Masukan ke Trash
+            </button>
+            <button
+              type="button"
+              class="flex cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 py-2 text-left text-[13px] font-medium text-body hover:bg-line-soft hover:text-ink"
+              role="menuitem"
+              @click="setStatusFromMenu('completed')"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+              </svg>
+              Masukan ke Completed
+            </button>
+            <button
+              type="button"
+              class="flex cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 py-2 text-left text-[13px] font-medium text-rose-600 hover:bg-rose-50"
+              role="menuitem"
+              @click="deleteFromMenu"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+              Delete
+            </button>
+          </div>
+        </template>
+      </div>
+
       <button type="button" class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-muted hover:bg-line-soft hover:text-ink" title="Tutup (Esc)" aria-label="Tutup detail" @click="emit('close')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18" />

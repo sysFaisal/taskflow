@@ -23,12 +23,24 @@ const user = computed(() => {
 // Navigasi tab aktif di rail kiri ('tasks' | 'calendar')
 const activeTab = ref('tasks')
 
-// View aktif hanya 'all'. Today/Next7/Completed dan Lists (kategori)
-// dinonaktifkan dulu, bukan bagian implementasi ini.
+// View aktif: 'all' | 'completed' | 'trash'.
+// Today/Next7 dan Lists (kategori) dinonaktifkan dulu, bukan bagian
+// implementasi ini.
 const taskView = ref('all')
 
 const selectAllView = () => {
   taskView.value = 'all'
+  selectedTaskId.value = null
+}
+
+const selectCompletedView = () => {
+  taskView.value = 'completed'
+  selectedTaskId.value = null
+}
+
+const selectTrashView = () => {
+  taskView.value = 'trash'
+  selectedTaskId.value = null
 }
 
 // State modal Search
@@ -80,10 +92,26 @@ const fetchTasks = async () => {
   }
 }
 
-// Hanya All yang berfungsi: semua task aktif (completed disembunyikan).
-const visibleTasks = computed(() =>
-  tasksData.value.filter((t) => t.status !== 'completed')
-)
+// Task yang tampil mengikuti view aktif:
+// All → task aktif (completed & trash disembunyikan),
+// Completed → status 'completed', Trash → status 'trash'.
+const visibleTasks = computed(() => {
+  if (taskView.value === 'completed') {
+    return tasksData.value.filter((t) => t.status === 'completed')
+  }
+  if (taskView.value === 'trash') {
+    return tasksData.value.filter((t) => t.status === 'trash')
+  }
+  return tasksData.value.filter(
+    (t) => t.status !== 'completed' && t.status !== 'trash'
+  )
+})
+
+const viewTitle = computed(() => {
+  if (taskView.value === 'completed') return 'Completed'
+  if (taskView.value === 'trash') return 'Trash'
+  return 'All Tasks'
+})
 
 // --- Kalender ---
 const todayObj = new Date()
@@ -236,7 +264,7 @@ const filteredTasks = computed(() => {
   return tasksData.value.filter(
     (item) =>
       item.title.toLowerCase().includes(trimmedQuery.value) ||
-      item.listName.toLowerCase().includes(trimmedQuery.value)
+      (item.categoryName ?? '').toLowerCase().includes(trimmedQuery.value)
   )
 })
 
@@ -298,8 +326,8 @@ const closeTaskDetail = () => {
   selectedTaskId.value = null
 }
 
-const toggleTaskComplete = async (task) => {
-  const nextStatus = task.status === 'completed' ? 'pending' : 'completed'
+// Ubah status task dengan optimistic update (dipakai toggle & menu opsi).
+const setTaskStatus = async (task, nextStatus) => {
   const idx = tasksData.value.findIndex((t) => String(t.id) === String(task.id))
   if (idx < 0) return
   const prev = tasksData.value[idx].status
@@ -309,6 +337,17 @@ const toggleTaskComplete = async (task) => {
   } catch {
     tasksData.value[idx] = { ...tasksData.value[idx], status: prev }
   }
+}
+
+const toggleTaskComplete = (task) => {
+  // Di view All: klik centang = tandai selesai.
+  // Di view Completed/Trash: klik centang = kembalikan ke 'pending'
+  // (di Trash artinya pulihkan kembali ke daftar).
+  const nextStatus =
+    taskView.value === 'all' && task.status !== 'completed'
+      ? 'completed'
+      : 'pending'
+  return setTaskStatus(task, nextStatus)
 }
 
 // Handler hasil dari komponen task (create/update/delete).
@@ -421,15 +460,36 @@ const handleTaskDeleted = (id) => {
 
           <div class="other-title">Other</div>
 
-          <div class="menu-item completed-menu-item is-disabled" aria-disabled="true" title="Belum tersedia">
-            <span class="item-svg">
+          <button
+            type="button"
+            class="menu-item completed-menu-item menu-btn"
+            :class="{ active: taskView === 'completed' }"
+            @click="selectCompletedView"
+          >
+            <span class="item-svg" :class="{ 'active-blue': taskView === 'completed' }">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="4" />
                 <path d="M8.5 12.5l2.5 2.5 4.5-5" />
               </svg>
             </span>
             <span class="item-text">Completed</span>
-          </div>
+          </button>
+
+          <button
+            type="button"
+            class="menu-item menu-btn"
+            :class="{ active: taskView === 'trash' }"
+            @click="selectTrashView"
+          >
+            <span class="item-svg" :class="{ 'active-blue': taskView === 'trash' }">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              </svg>
+            </span>
+            <span class="item-text">Trash</span>
+          </button>
         </div>
       </div>
 
@@ -440,13 +500,17 @@ const handleTaskDeleted = (id) => {
       <!-- MODE TASKS (VIEW ALL) -->
       <template v-if="activeTab === 'tasks'">
         <TaskListView
-          title="All Tasks"
+          :title="viewTitle"
           :tasks="visibleTasks"
           :loading="tasksLoading"
           :categories="listsData"
           :selected-task-id="selectedTaskId"
+          :view="taskView"
+          :show-add-task="taskView === 'all'"
           @open="openTaskDetail"
           @toggle="toggleTaskComplete"
+          @status="setTaskStatus"
+          @delete="handleTaskDeleted"
           @created="handleTaskCreated"
           @menu="toggleMobileMenu"
         />
@@ -570,6 +634,7 @@ const handleTaskDeleted = (id) => {
       :task="selectedTask"
       @close="closeTaskDetail"
       @toggle="toggleTaskComplete"
+      @set-status="setTaskStatus"
       @updated="handleTaskUpdated"
       @deleted="handleTaskDeleted"
     />
@@ -670,7 +735,7 @@ const handleTaskDeleted = (id) => {
                 <span class="result-dot"></span>
                 <div class="result-meta">
                   <strong>{{ task.title }}</strong>
-                  <small>{{ task.listName }} · {{ task.due }}</small>
+                  <small>{{ task.categoryName || 'Tanpa kategori' }} · {{ task.due }}</small>
                 </div>
               </div>
             </template>
