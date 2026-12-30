@@ -1,0 +1,6 @@
+{
+  "[php]": {
+    "editor.snippetSuggestions": "top",
+    "editor.suggest.showSnippets": true
+  }
+}
