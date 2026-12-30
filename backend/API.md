@@ -511,7 +511,8 @@ Gagal 404:
 
 ## GET /tasks 🔒
 
-Input: tidak ada.
+Input: query `status` (opsional): `pending`, `in_progress`, `completed`, atau `trash`.
+Tanpa `status` → semua task user.
 
 Output 200:
 
@@ -533,6 +534,25 @@ Output 200:
       "updated_at": null
     }
   ]
+}
+```
+
+Contoh filter:
+
+- `GET /tasks?status=completed` → hanya task berstatus `completed` (untuk view Completed).
+- `GET /tasks?status=trash` → hanya task yang sudah masuk trash (untuk view Trash).
+
+`status` tidak valid:
+
+```json
+{
+  "code": 422,
+  "message": "Validasi gagal",
+  "data": {
+    "status": [
+      "The status field must be one of: pending, in_progress, completed, trash."
+    ]
+  }
 }
 ```
 
@@ -599,6 +619,10 @@ Input:
   "category_id": "01a298c4-c607-73c5-a9ec-c27a69beb306"
 }
 ```
+
+Catatan: `status: "trash"` memindahkan task ke Trash (bukan hapus permanen).
+Hapus permanen (irreversibel) memakai `DELETE /tasks/{id}`.
+Pulihkan task dari Trash: `PATCH /tasks/{id}` dengan `status: "pending"`.
 
 Output 200 (tanpa envelope):
 

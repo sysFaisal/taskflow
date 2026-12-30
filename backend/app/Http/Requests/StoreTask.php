@@ -19,7 +19,7 @@ class StoreTask extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'icon_id' => ['nullable', 'uuid'],
-            'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
+            'status' => ['nullable', 'string', 'in:pending,in_progress,completed,trash'],
             'category_id' => ['required', Rule::exists(TaskCategory::class, 'id')],
             'due_date' => ['nullable', 'date', 'after_or_equal:now'],
         ];

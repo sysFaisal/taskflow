@@ -13,7 +13,17 @@ class TaskController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $data = $request->user()->tasks()->with('category:id,name')->latest()->get()->makeHidden(['user_id']);
+        $validated = $request->validate([
+            'status' => ['nullable', 'in:pending,in_progress,completed,trash'],
+        ]);
+
+        $query = $request->user()->tasks();
+
+        if (!empty($validated['status'])) {
+            $query->where('status', $validated['status']);
+        }
+
+        $data = $query->with('category:id,name')->latest()->get()->makeHidden(['user_id']);
 
         return ApiResponse::make(200, 'Daftar semua task', $data);
     }
@@ -74,7 +84,7 @@ class TaskController extends Controller
         $done = $exits->tasks()->create($data);
         $done->load('category:id,name');
 
-        return ApiResponse::make(200, 'Berhasil', $done->makeHidden(['user_id']));
+        return ApiResponse::make(201, 'Task berhasil ditambahkan', $done->makeHidden(['user_id']));
     }
 
     public function update(UpdateTask $request, string $id): JsonResponse

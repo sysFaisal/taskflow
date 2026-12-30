@@ -19,7 +19,7 @@ class UpdateTask extends FormRequest
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'due_date' => ['nullable', 'date'],
-            'status' => ['nullable', 'string', 'in:pending,in_progress,completed'],
+            'status' => ['nullable', 'string', 'in:pending,in_progress,completed,trash'],
             'category_id' => ['nullable', Rule::exists(TaskCategory::class, 'id')],
         ];
     }
