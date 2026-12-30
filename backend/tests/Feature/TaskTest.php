@@ -56,4 +56,72 @@ class TaskTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.category_id', $category->id);
     }
+
+    public function test_index_includes_category_name(): void
+    {
+        $user = User::factory()->create();
+        $category = TaskCategory::factory()->create(['user_id' => $user->id, 'name' => 'Welcome']);
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'title' => 'Tugas pertama',
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/tasks')->assertOk()
+            ->assertJsonPath('data.0.category.name', 'Welcome')
+            ->assertJsonPath('data.0.category.id', $category->id);
+    }
+
+    public function test_index_filters_by_status(): void
+    {
+        $user = User::factory()->create();
+        $category = TaskCategory::factory()->create(['user_id' => $user->id]);
+
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'title' => 'Aktif',
+            'status' => 'pending',
+        ]);
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'title' => 'Selesai',
+            'status' => 'completed',
+        ]);
+        Task::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'title' => 'Sampah',
+            'status' => 'trash',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/tasks?status=completed')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Selesai');
+
+        $this->getJson('/api/v1/tasks?status=trash')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Sampah');
+
+        $this->getJson('/api/v1/tasks?status=invalid')->assertStatus(422)
+            ->assertJsonPath('message', 'Validasi gagal');
+    }
+
+    public function test_update_task_to_trash(): void
+    {
+        $user = User::factory()->create();
+        $task = Task::factory()->create(['user_id' => $user->id, 'status' => 'pending']);
+        Sanctum::actingAs($user);
+
+        $this->patchJson("/api/v1/tasks/{$task->id}", [
+            'status' => 'trash',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'trash');
+
+        $this->assertDatabaseHas('task', ['id' => $task->id, 'status' => 'trash']);
+    }
 }

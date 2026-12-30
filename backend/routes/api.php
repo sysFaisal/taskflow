@@ -34,7 +34,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('tasks')->group(function () {
             Route::post('/', [TaskController::class, 'store']);
-            Route::get('/', [TaskController::class, 'indexbytime']);
+            Route::get('/', [TaskController::class, 'index']);
 
             Route::get('/{id}', [TaskController::class, 'indexbyid']);
             Route::patch('/{id}', [TaskController::class, 'update']);
